@@ -1,7 +1,7 @@
 import { STORAGE_KEYS, safeLocalStorageGet, safeLocalStorageSet } from "./utils.js";
 
 const listeners = new Set();
-let currentLang = "en";
+let currentLang = "es";
 let packs = {};
 let fallbackPack = {};
 
@@ -9,7 +9,7 @@ async function loadPack(code) {
   if (packs[code]) return packs[code];
 
   try {
-    const response = await fetch(`/lang/${code}.json`, { cache: "no-store" });
+    const response = await fetch(`./lang/${code}.json`, { cache: "no-store" });
     if (!response.ok) throw new Error("Language pack unavailable");
     const payload = await response.json();
     packs[code] = payload;
@@ -34,21 +34,21 @@ function normalizeLanguageCode(rawCode) {
   return "en";
 }
 
-export async function initI18n(defaultLang = "en") {
+export async function initI18n(defaultLang = "es") {
   const stored = safeLocalStorageGet(STORAGE_KEYS.language);
   const fromUrl = new URL(window.location.href).searchParams.get("lang");
   const fromNavigator = normalizeLanguageCode(navigator.language);
-  currentLang = normalizeLanguageCode(stored || fromUrl || fromNavigator || defaultLang);
+  currentLang = normalizeLanguageCode(stored || fromUrl || defaultLang || fromNavigator);
 
   // Persist URL-sourced language so subsequent visits without ?lang keep the choice.
-  if (!stored && fromUrl && normalizeLanguageCode(fromUrl) !== "en") {
+  if (!stored && fromUrl) {
     safeLocalStorageSet(STORAGE_KEYS.language, currentLang);
   }
 
-  fallbackPack = await loadPack("en");
-  packs.en = fallbackPack;
+  fallbackPack = await loadPack("es");
+  packs.es = fallbackPack;
 
-  if (currentLang !== "en") {
+  if (currentLang !== "es") {
     await loadPack(currentLang);
   }
 

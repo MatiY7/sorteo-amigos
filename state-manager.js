@@ -1,4 +1,4 @@
-import { DEFAULT_STATE, SCHEMA_VERSION } from "./defaults.js";
+import { DEFAULT_CONDITIONS, DEFAULT_STATE, SCHEMA_VERSION } from "./defaults.js";
 import { debounce, deepClone, safeLocalStorageGet, safeLocalStorageSet } from "./utils.js";
 
 const CHANGE_EVENT = "change";
@@ -138,10 +138,58 @@ export class StateManager {
     delete merged.settings.workspaceMode;
     delete merged.workspace;
 
+    const entryDefaults = {
+      subtitle: "",
+      weight: 1,
+      score: 5,
+      tag: "",
+      captain: false,
+      sliceColor: null,
+      textColor: null,
+      image: null,
+      imageMode: "image-text",
+      enabled: true,
+      eliminated: false,
+      winCount: 0,
+      meta: {}
+    };
+
     merged.entries = merged.entries.map((entry) => ({
-      ...base.entries[0],
-      ...entry
+      ...entryDefaults,
+      ...entry,
+      score: Number.isFinite(Number(entry?.score)) ? Number(entry.score) : 5,
+      weight: Number.isFinite(Number(entry?.weight)) ? Number(entry.weight) : 1,
+      tag: typeof entry?.tag === "string" ? entry.tag : "",
+      captain: Boolean(entry?.captain)
     }));
+
+    merged.conditions = {
+      ...deepClone(DEFAULT_CONDITIONS),
+      ...(isPlainObject(merged.conditions) ? merged.conditions : {})
+    };
+    if (!Array.isArray(merged.conditions.includeTags)) merged.conditions.includeTags = [];
+    if (!Array.isArray(merged.conditions.excludeTags)) merged.conditions.excludeTags = [];
+    if (!Array.isArray(merged.conditions.lockedPositions)) merged.conditions.lockedPositions = [];
+    if (!Array.isArray(merged.conditions.mustTogether)) merged.conditions.mustTogether = [];
+    if (!Array.isArray(merged.conditions.mustSeparate)) merged.conditions.mustSeparate = [];
+    if (!Array.isArray(merged.conditions.fixedGroups)) merged.conditions.fixedGroups = [];
+
+    // Prune stale entry references in pair/position rules only if entries list exists
+    const validIds = new Set(merged.entries.map((e) => e.id));
+    merged.conditions.lockedPositions = merged.conditions.lockedPositions.filter((r) => r && validIds.has(r.entryId));
+    merged.conditions.fixedGroups = merged.conditions.fixedGroups.filter((r) => r && validIds.has(r.entryId));
+    merged.conditions.mustTogether = merged.conditions.mustTogether
+      .map((r) => ({
+        ...r,
+        entryIds: Array.isArray(r?.entryIds) ? r.entryIds.filter((id) => validIds.has(id)) : []
+      }))
+      .filter((r) => r.entryIds.length >= 2);
+    merged.conditions.mustSeparate = merged.conditions.mustSeparate
+      .map((r) => ({
+        ...r,
+        entryIds: Array.isArray(r?.entryIds) ? r.entryIds.filter((id) => validIds.has(id)) : []
+      }))
+      .filter((r) => r.entryIds.length >= 2);
 
     return merged;
   }

@@ -56,11 +56,11 @@ export class WheelEngine {
     this.render();
   }
 
-  setWheelState({ entries, settings, theme }) {
+  setWheelState({ entries, settings, theme, effectiveWeights = null }) {
     this.settings = settings;
     this.theme = theme;
     this.activeEntries = entries.filter((entry) => entry.enabled && !entry.eliminated);
-    this.segmentData = buildSegments(this.activeEntries, settings.showWeights, theme.preset);
+    this.segmentData = buildSegments(this.activeEntries, settings.showWeights, theme.preset, effectiveWeights);
     this.idle.enabled = settings?.idleAnimationEnabled !== false;
     this.render();
     this.syncIdleLoop();
@@ -676,9 +676,14 @@ function shadeHex(hex, amount) {
   return `#${channel(0)}${channel(2)}${channel(4)}`;
 }
 
-function buildSegments(entries, weighted, themePreset) {
+function buildSegments(entries, weighted, themePreset, effectiveWeights = null) {
   const presetColors = THEME_PRESETS[themePreset]?.colors || THEME_PRESETS.rainbow.colors;
-  const weights = entries.map((entry) => weighted ? clamp(Number(entry.weight) || 1, 0.1, 100) : 1);
+  const weights = entries.map((entry, idx) => {
+    if (Array.isArray(effectiveWeights) && Number.isFinite(effectiveWeights[idx])) {
+      return Math.max(0.05, effectiveWeights[idx]);
+    }
+    return weighted ? clamp(Number(entry.weight) || 1, 0.1, 100) : 1;
+  });
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
   let cursor = 0;
   return entries.map((entry, index) => {

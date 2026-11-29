@@ -1,108 +1,75 @@
-# [Spin the Wheel](https://spin.alsatian.co)
+# Sorteo Amigos
 
-Spin the Wheel is a local-first wheel spinner and random picker for classrooms, raffles, giveaways, live streams, team picks, and quick decisions. It is a static PWA built with HTML, CSS, and vanilla JavaScript modules, with no backend, no accounts, and no build step.
+Fork mejorado de [`alsatianco/spin-the-wheel`](https://github.com/alsatianco/spin-the-wheel) (Licencia MIT) pensado para usar desde el celular con amigos, con historial local, motor completo de condiciones y exportación de resultados en múltiples formatos.
 
-Live site: https://spin.alsatian.co
+## Funcionalidades principales
 
-## Highlights
+### 1. Participantes con atributos (pestaña **Amigos**)
+- Alta rápida uno por uno, pegado masivo o importación CSV/JSON.
+- Edición de detalles por participante (diálogo nativo):
+  - **Nivel / Puntaje** (`0–100`)
+  - **Peso / Probabilidad** (`0.1–100`)
+  - **Rol / Categoría** (ej. *Arquero, Defensa, Delantero, Titular*)
+  - **Cabeza de serie / Capitán ⭐**
+  - **Nota / Apodo**
+- Guardado de múltiples listas de amigos en **IndexedDB** (*Mis listas*).
 
-- Crypto-random winner selection with `crypto.getRandomValues()`
-- Weighted entries, elimination mode, seed mode, tournament mode, manual stop, and mystery wheel mode
-- Save named wheels locally and reopen them later
-- Share full-edit or spin-only wheels through compressed URLs with checksum validation
-- Bulk entry paste, CSV import, wheel export, results CSV export, and audit JSON export
-- Built-in templates, themes, event presets, sounds, celebration effects, and fullscreen mode
-- Offline-ready PWA with install support and a service worker
-- Local-first storage: wheel state and preferences in `localStorage`, saved wheels in `IndexedDB`
-- Multilingual UI with English, Vietnamese, Spanish, Portuguese, French, German, Japanese, Korean, Chinese, and Indonesian
-- Supporting pages for About, Help, Fairness, and Privacy
+### 2. Cuatro modos de sorteo
+- **🎡 Ruleta**: giro animado con Canvas 2D, sonido sintetizado, confeti/fuegos artificiales, parada manual, ruleta misteriosa y respeto total de condiciones activas.
+- **📊 Posicionamiento**: ordena a todos o arma un Top N con 4 criterios (*Azar puro*, *Azar ponderado*, *Nivel + Suerte combinados* con slider 0–100%, o *Estricto por nivel con desempate aleatorio*), puestos fijos y destacado opcional de último puesto.
+- **🏆 Elegir el mejor**:
+  - Ganador único
+  - Varios ganadores (Top N sin repetición)
+  - Mejor de N rondas (acumulación de puntos + desempate súbito automático)
+  - Torneo por llaves (cuartos, semis, final, siembra por capitanes/nivel y *byes* automáticos)
+  - Último en pie (eliminación secuencial)
+  - Mejor puntaje (con desempate aleatorio)
+- **👥 Grupos / Equipos**:
+  - Dividir por cantidad de grupos o tamaño por grupo, con nombres personalizados.
+  - Optimización por búsqueda local multi-intento (*Simulated Annealing*) para balancear por nivel/puntaje, repartir roles parejo y separar capitanes ⭐.
+  - Manejo de sobrantes (repartir en primeros grupos, al azar o dejar en **Suplentes 🪑**).
 
-## Tech Stack
+### 3. Motor unificado de Condiciones (pestaña **Condiciones**)
+- **Probabilidad y equidad**: todos iguales, por peso manual, por nivel/puntaje o **compensación por historial** (quien ganó menos tiene más chances).
+- **Auto-eliminar ganador** al girar la ruleta.
+- **Excluir ganadores de los últimos N sorteos** y **tope máximo de victorias**.
+- **Filtros por rango de nivel** (mín./máx.) y **chips de incluir/excluir roles**.
+- **Puestos fijos** para posicionamiento (incluido *Último puesto*).
+- **Reglas entre participantes** para grupos: **Deben ir JUNTOS**, **Deben ir SEPARADOS** y **Fijar en grupo específico**, con indicador automático de cumplimiento (✅ / ⚠️).
+- **Semilla reproducible** anti-trampa con hash de verificación.
 
-- HTML, CSS, and vanilla ES modules
-- Canvas 2D for wheel rendering and spin animation
-- Web Audio API for tick, spin, and win sounds
-- `crypto.getRandomValues()` for secure winner selection
-- `localStorage` and `IndexedDB` for persistence
-- Service Worker and Web App Manifest for offline support and installability
+### 4. Historial local y Exportación (pestaña **Historial** y botón **Exportar**)
+- Todos los sorteos se guardan localmente en el dispositivo (`localStorage` + listas en `IndexedDB`), con filtros por tipo y estadísticas de victorias.
+- Cada resultado (en vivo o desde el historial) se puede exportar como:
+  - **💬 WhatsApp** (texto formateado con emojis y hash listo para enviar al grupo)
+  - **📤 Compartir nativo** (Web Share API con tarjeta PNG adjunta en móviles compatibles)
+  - **📋 Copiar texto**
+  - **🖼️ Tarjeta PNG HD** generada en el navegador con el tema activo
+  - **📄 TXT**, **📊 CSV** y **🔒 Auditoría JSON**
+- Backup completo JSON de listas, condiciones e historial.
 
-## Run Locally
+## Cómo ejecutarlo localmente
 
-Because the app uses ES modules, root-relative asset paths, and a service worker, serve it from the repository root with a local HTTP server instead of opening `index.html` directly.
-
-### Option 1: Python
+No requiere build ni dependencias externas:
 
 ```bash
-cd /path/to/spin-the-wheel
-python3 -m http.server 8080
+python3 -m http.server 8765
 ```
 
-Open http://localhost:8080.
+Luego abrí `http://localhost:8765` en tu navegador (o la IP local de tu PC desde el celular en la misma red Wi-Fi).
 
-### Option 2: Node
+Para correr los tests del motor de sorteos:
 
 ```bash
-cd /path/to/spin-the-wheel
-npx serve .
+node --test tests/draw-engine.test.mjs
 ```
 
-Open the URL printed by the server.
+## Cómo usarlo en el celular con amigos
 
-No `npm install` is required for the app itself.
+Subí esta carpeta como sitio estático gratis (por ejemplo a **GitHub Pages**, **Vercel** o **Cloudflare Pages**). Al abrir el link desde Chrome (Android) o Safari (iPhone):
+1. Tocá **Compartir → Agregar a pantalla de inicio** (iOS) o **Instalar app** (Android).
+2. Queda instalada como **PWA** y funciona incluso **sin conexión** con historial local en cada celular.
 
-## Deployment Notes
+## Licencia
 
-- The project currently assumes root deployment at `/`, not a subpath. Asset links, the manifest, and the service worker scope all use root-based paths.
-- If you deploy to a different domain or a forked site, update the canonical, Open Graph, Twitter, and `hreflang` URLs in the HTML pages.
-- Update `SITE_ORIGIN` in `app.js` if the production origin changes.
-- Update `CNAME` if you deploy with GitHub Pages and a custom domain.
-- If you add or remove cached app-shell files, update `APP_SHELL_ASSETS` and bump `CACHE_VERSION` in `sw.js`.
-
-## Project Structure
-
-```text
-.
-|-- index.html            # Main app shell
-|-- app.js                # UI orchestration and event wiring
-|-- wheel-engine.js       # Canvas renderer and spin physics
-|-- state-manager.js      # State persistence and change tracking
-|-- share-codec.js        # Share URL encoding, decoding, and checksum validation
-|-- wheel-library.js      # Saved wheel library stored in IndexedDB
-|-- audio-engine.js       # Web Audio engine
-|-- defaults.js           # Default state, entries, and supported languages
-|-- themes.js             # Theme and visual presets
-|-- templates.js          # Built-in wheel templates
-|-- i18n.js               # Language loading and translation binding
-|-- utils.js              # Shared helpers and storage wrappers
-|-- sw.js                 # Service worker and app-shell cache
-|-- manifest.json         # PWA manifest
-|-- about.html            # Product overview page
-|-- fairness.html         # Randomness and fairness explanation
-|-- help.html             # Feature guide, FAQ, and shortcuts
-|-- privacy.html          # Local-first privacy policy
-|-- support.css           # Styles for About/Help/Fairness/Privacy pages
-|-- support.js            # Shared script for support page localization and metadata
-|-- lang/                 # Translation packs
-```
-
-## How Data Works
-
-- Current wheel state, UI preferences, theme choice, and language selection are stored in the browser.
-- Saved wheel library entries are stored locally in IndexedDB.
-- Shared wheels are encoded into the URL itself, so there is no server-side storage by default.
-- Winner selection happens before animation; the wheel then animates to the selected result.
-
-## Browser Support
-
-The app targets modern versions of Chrome, Firefox, Safari, and Edge. It depends on these browser features:
-
-- ES modules
-- Canvas 2D
-- Web Audio API
-- `crypto.getRandomValues()`
-- Service Worker
-- IndexedDB
-
-## License
-
-MIT. See `LICENSE`.
+Basado en `alsatianco/spin-the-wheel` bajo licencia **MIT** (ver [LICENSE](./LICENSE)).

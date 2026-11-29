@@ -1,5 +1,7 @@
 import { AudioEngine } from "./audio-engine.js";
 import { DEFAULT_STATE, HREFLANG_CODES, SUPPORTED_LANGUAGES, createEntry } from "./defaults.js";
+import { computeEffectiveWeight, getEligibleEntries } from "./draw-engine.js";
+import { createDrawStudio } from "./draw-studio.js";
 import { applyTranslations, getCurrentLanguage, initI18n, onLanguageChange, setLanguage, t } from "./i18n.js";
 import { decodeWheelConfig, encodeWheelConfig, estimateShareSize, readSharePayload, buildShareUrl } from "./share-codec.js";
 import { STATE_EVENTS, StateManager } from "./state-manager.js";
@@ -9,7 +11,7 @@ import { clearLibrary, deleteWheel, duplicateWheel, getWheel, listWheels, rename
 import { STORAGE_KEYS, clamp, cryptoRandom, csvEscape, downloadFile, formatTimestamp, hasEqualWeights, parseBulkEntries, parseCsvRows, safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet, shuffleArray, sortEntriesAZ } from "./utils.js";
 import { WheelEngine } from "./wheel-engine.js";
 
-const SITE_ORIGIN = "https://spin.alsatian.co";
+const SITE_ORIGIN = typeof window !== "undefined" ? window.location.origin : "http://localhost";
 const OG_LOCALE_BY_LANG = {
   en: "en_US",
   vi: "vi_VN",
@@ -114,6 +116,8 @@ const dom = {
   tabs: Array.from(document.querySelectorAll(".tab-btn")),
   tabPanels: {
     entries: document.querySelector("#entriesTab"),
+    studio: document.querySelector("#studioTab"),
+    conditions: document.querySelector("#conditionsTab"),
     results: document.querySelector("#resultsTab")
   },
   modalRoot: document.querySelector("#modalRoot"),
@@ -137,6 +141,7 @@ const dom = {
   resultSubtitle: document.querySelector("#resultSubtitle"),
   spinAgainButton: document.querySelector("#spinAgainButton"),
   removeWinnerButton: document.querySelector("#removeWinnerButton"),
+  exportWheelResultButton: document.querySelector("#exportWheelResultButton"),
   closeResultButton: document.querySelector("#closeResultButton"),
   shareModal: document.querySelector("#shareModal"),
   shareUrlInput: document.querySelector("#shareUrlInput"),
@@ -202,6 +207,7 @@ let confirmReturnModal = null;
 let confirmClosingByChoice = false;
 let floatingSpinObserver = null;
 let spinOnlyControlElements = null;
+let drawStudio = null;
 const EVENT_PRESET_KEYS = new Set(["default", "classroom", "raffle", "streamer", "party", "minimal", "dark-luxury"]);
 const AUTO_CENTER_TEXT_PREFIX = "__auto__:";
 const AUTO_CENTER_TEXT_KEY_BY_PRESET = {
@@ -225,7 +231,7 @@ function getState() {
 }
 
 function activeEntries(state) {
-  return state.entries.filter((entry) => entry.enabled && !entry.eliminated && entry.label.trim());
+  return getEligibleEntries(state).eligible;
 }
 
 function canRemoveWinner(state) {
@@ -414,22 +420,26 @@ function sanitizeFilename(name) {
 }
 
 function csvFromEntries(entries) {
-  const header = ["label", "weight", "color"];
+  const header = ["label", "weight", "score", "tag", "captain", "color"];
   const rows = entries.map((entry) => [
     csvEscape(entry.label),
     csvEscape(Number(entry.weight ?? 1)),
+    csvEscape(Number(entry.score ?? 5)),
+    csvEscape(entry.tag || ""),
+    csvEscape(entry.captain ? "yes" : "no"),
     csvEscape(entry.sliceColor || "")
   ]);
   return [header.join(","), ...rows.map((row) => row.join(","))].join("\n");
 }
 
 function csvFromResults(results) {
-  const header = ["timestamp", "winner", "randomValue", "settings"];
+  const header = ["timestamp", "kind", "winner_or_summary", "hash", "details"];
   const rows = results.map((result) => [
     csvEscape(new Date(result.timestamp).toISOString()),
+    csvEscape(result.kind || "wheel"),
     csvEscape(result.label),
-    csvEscape(result.randomValue ?? ""),
-    csvEscape(JSON.stringify(result.settingsSnapshot || {}))
+    csvEscape(result.verificationHash || ""),
+    csvEscape(JSON.stringify(result.payload || result.settingsSnapshot || {}))
   ]);
   return [header.join(","), ...rows.map((row) => row.join(","))].join("\n");
 }
@@ -522,6 +532,7 @@ function applyEventPreset(presetKey) {
       draft.settings.confettiEnabled = Boolean(DEFAULT_STATE.settings.confettiEnabled);
       draft.settings.celebrationMode = DEFAULT_STATE.settings.celebrationMode || (draft.settings.confettiEnabled ? "confetti" : "none");
     });
+    stateManager.persist();
     return;
   }
 
@@ -574,6 +585,7 @@ function applyEventPreset(presetKey) {
     draft.settings.celebrationMode = patch.confettiEnabled ? "confetti" : "none";
     draft.theme.eventPreset = normalizedPresetKey;
   });
+  stateManager.persist();
 }
 
 function hashString(input) {
@@ -682,8 +694,9 @@ function updateEmbedCode(url) {
 
 function updateThemeVars(themeState) {
   const preset = THEME_PRESETS[themeState.preset] || THEME_PRESETS.rainbow;
-  const mode = themeState.pageTheme;
+  const mode = themeState.pageTheme === "light" ? "light" : "dark";
   const pagePalette = mode === "light" ? preset.pageLight : preset.pageDark;
+  document.documentElement.setAttribute("data-theme", mode);
   dom.app.setAttribute("data-theme", mode);
   document.body.setAttribute("data-theme", mode);
 
@@ -815,11 +828,19 @@ function renderTabs(activeTab) {
   const effectiveTab = panelKeys.includes(activeTab) ? activeTab : "entries";
   dom.tabs.forEach((button) => {
     const tab = button.dataset.tab;
-    button.classList.toggle("active", Boolean(tab) && tab === effectiveTab);
+    const isSelected = Boolean(tab) && tab === effectiveTab;
+    button.classList.toggle("active", isSelected);
+    button.setAttribute("aria-selected", String(isSelected));
+    button.toggleAttribute("focusgroupstart", isSelected);
+    if (isSelected) {
+      button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
   });
   Object.entries(dom.tabPanels).forEach(([tab, panel]) => {
     if (!panel) return;
-    panel.classList.toggle("active", tab === effectiveTab);
+    const isActive = tab === effectiveTab;
+    panel.classList.toggle("active", isActive);
+    panel.hidden = !isActive;
   });
 }
 
@@ -935,6 +956,26 @@ function renderEntries(state) {
     const labelWrap = document.createElement("div");
     labelWrap.className = "entry-label-wrap";
     labelWrap.appendChild(label);
+
+    const metaChips = document.createElement("div");
+    metaChips.className = "entry-meta-chips";
+    if (entry.captain) {
+      const capChip = document.createElement("span");
+      capChip.className = "meta-chip is-captain";
+      capChip.textContent = `⭐ ${t("captain_short")}`;
+      metaChips.appendChild(capChip);
+    }
+    const scoreChip = document.createElement("span");
+    scoreChip.className = "meta-chip";
+    scoreChip.textContent = `${t("score_short")} ${entry.score ?? 5}`;
+    metaChips.appendChild(scoreChip);
+    if (entry.tag) {
+      const tagChip = document.createElement("span");
+      tagChip.className = "meta-chip is-tag";
+      tagChip.textContent = entry.tag;
+      metaChips.appendChild(tagChip);
+    }
+    labelWrap.appendChild(metaChips);
 
     const weightWrap = document.createElement("div");
     weightWrap.className = "entry-weight-wrap";
@@ -1092,6 +1133,17 @@ function renderEntries(state) {
     });
     colorWrap.append(sliceColorInput, textColorInput, clearColor);
 
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "entry-edit-btn";
+    editButton.textContent = "✏️";
+    editButton.setAttribute("aria-label", t("edit_entry_details"));
+    editButton.title = t("edit_entry_details");
+    editButton.disabled = spinOnly;
+    editButton.addEventListener("click", () => {
+      drawStudio?.openEntryEditor(entry.id);
+    });
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "entry-delete";
@@ -1105,7 +1157,7 @@ function renderEntries(state) {
     });
     deleteButton.disabled = spinOnly;
 
-    row.append(handle, enable, labelWrap, weightWrap, mediaWrap, colorWrap, deleteButton);
+    row.append(handle, enable, labelWrap, weightWrap, editButton, deleteButton);
     dom.entriesList.appendChild(row);
   });
 
@@ -1179,9 +1231,24 @@ function renderResults(state) {
       const detailSmall = document.createElement("small");
       detailSmall.textContent = details.join(" · ");
       left.append(labelStrong, detailSmall);
+      const rightWrap = document.createElement("div");
+      rightWrap.className = "history-item-actions";
       const right = document.createElement("time");
       right.textContent = formatTimestamp(result.timestamp, getCurrentLanguage());
-      row.append(left, right);
+      const exportBtn = document.createElement("button");
+      exportBtn.type = "button";
+      exportBtn.className = "ghost-btn";
+      exportBtn.style.minHeight = "2rem";
+      exportBtn.style.padding = "0 0.55rem";
+      exportBtn.style.fontSize = "var(--text-xs)";
+      exportBtn.textContent = "📤";
+      exportBtn.setAttribute("aria-label", t("export_result_btn"));
+      exportBtn.addEventListener("click", () => {
+        closeModal();
+        drawStudio?.openExportDialog(result);
+      });
+      rightWrap.append(right, exportBtn);
+      row.append(left, rightWrap);
       dom.resultsList.appendChild(row);
     });
   }
@@ -1218,8 +1285,8 @@ function renderProbability(state) {
     return;
   }
 
-  const weights = entries.map((entry) => state.settings.showWeights ? clamp(Number(entry.weight) || 1, 0.1, 100) : 1);
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const weights = entries.map((entry) => computeEffectiveWeight(entry, state));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
   entries.forEach((entry, index) => {
     const probability = (weights[index] / totalWeight) * 100;
     const row = document.createElement("div");
@@ -1232,8 +1299,8 @@ function renderProbability(state) {
     dom.probabilityList.appendChild(row);
   });
 
-  const isEqual = hasEqualWeights(entries);
-  dom.probabilityEqualBadge.classList.toggle("hidden", !(isEqual || !state.settings.showWeights));
+  const isEqual = weights.every((w) => Math.abs(w - weights[0]) < 0.0001);
+  dom.probabilityEqualBadge.classList.toggle("hidden", !isEqual);
 }
 
 function renderSettings(state) {
@@ -1271,7 +1338,8 @@ function renderSettings(state) {
   dom.backgroundToInput.value = normalizeColor(state.theme.backgroundGradientTo) || "#14335d";
   dom.backgroundAngleInput.value = String(Number(state.theme.backgroundGradientAngle) || 150);
 
-  dom.weightedBadge.classList.toggle("hidden", !state.settings.showWeights);
+  const isNonEqualProb = (state.conditions?.probabilityMode || "equal") !== "equal" || Boolean(state.settings.showWeights);
+  dom.weightedBadge.classList.toggle("hidden", !isNonEqualProb);
   dom.seedBadge.classList.toggle("hidden", !(state.settings.seedEnabled && String(state.settings.seedValue || "").trim()));
   applyThemeSelectionUI(state.theme.preset);
 }
@@ -1304,6 +1372,10 @@ function renderTemplates() {
       stateManager.update((draft) => {
         draft.entries = buildTemplateEntries(template);
         draft.theme.preset = template.theme;
+        draft.conditions.includeTags = [];
+        draft.conditions.excludeTags = [];
+        draft.conditions.minScore = null;
+        draft.conditions.maxScore = null;
       });
       closeModal();
       showToast(t("template_applied"));
@@ -1653,7 +1725,15 @@ function renderAll(state) {
   renderSettings(state);
   renderProbability(state);
   updateThemeVars(state.theme);
-  wheelEngine.setWheelState({ entries: state.entries, settings: state.settings, theme: state.theme });
+  const eligible = activeEntries(state);
+  const effectiveWeights = eligible.map((entry) => computeEffectiveWeight(entry, state));
+  wheelEngine.setWheelState({
+    entries: eligible,
+    settings: state.settings,
+    theme: state.theme,
+    effectiveWeights
+  });
+  drawStudio?.render(state);
   const spinLabel = state.settings.manualStop && manualSpinPending && wheelEngine.isSpinning()
     ? t("stop_button")
     : resolveCenterText(state.theme);
@@ -1789,9 +1869,10 @@ function prepareSpinOutcome(state, { engine = wheelEngine, settingsOverride = nu
   let pickedIndex = 0;
   let randomValue = 0;
   let totalWeight = 0;
-  if (settings.showWeights) {
-    const weights = segments.map((segment) => clamp(Number(segment.entry.weight) || 1, 0.1, 100));
-    totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const weights = segments.map((segment) => computeEffectiveWeight(segment.entry, state));
+  const hasNonEqual = weights.some((w) => Math.abs(w - weights[0]) > 0.0001);
+  if (hasNonEqual || settings.showWeights) {
+    totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
     const draw = randomStream.next();
     randomValue = draw.value * totalWeight;
     let cumulative = 0;
@@ -2133,6 +2214,7 @@ function finalizeSpinResult({ winnerEntry, randomValue, totalWeight, randomMeta 
     const resultId = `${now}-${winnerEntry.id}`;
     draft.results.unshift({
       id: resultId,
+      kind: "wheel",
       entryId: winnerEntry.id,
       label: winnerEntry.label,
       timestamp: now,
@@ -2153,6 +2235,9 @@ function finalizeSpinResult({ winnerEntry, randomValue, totalWeight, randomMeta 
     const entry = draft.entries.find((item) => item.id === winnerEntry.id);
     if (entry) {
       entry.winCount += 1;
+      if (draft.conditions?.autoEliminateOnWin) {
+        entry.eliminated = true;
+      }
     }
     draft.ui.firstRunHintDismissed = true;
   });
@@ -2244,7 +2329,8 @@ function performSpin() {
   }
   if (wheelEngine.isSpinning()) return;
   if (activeEntries(state).length < 2) {
-    showToast(t("need_two_entries"));
+    const hasEntries = state.entries.filter((e) => e.enabled && !e.eliminated && e.label.trim()).length >= 2;
+    showToast(hasEntries ? t("need_two_eligible") : t("need_two_entries"));
     return;
   }
 
@@ -2557,6 +2643,8 @@ function bindEvents() {
     if (!confirmed) return;
     stateManager.update((draft) => {
       draft.entries = [];
+      draft.conditions.includeTags = [];
+      draft.conditions.excludeTags = [];
     }, { reason: "entry-clear" });
   });
 
@@ -2697,6 +2785,7 @@ function bindEvents() {
     if (getState().settings.spinOnly) return;
     stateManager.update((draft) => {
       draft.settings.showWeights = dom.weightsToggle.checked;
+      draft.conditions.probabilityMode = dom.weightsToggle.checked ? "weight" : "equal";
     }, { reason: "weights-toggle" });
   });
 
@@ -3052,6 +3141,16 @@ function bindEvents() {
     }, { reason: "entry-eliminate" });
     closeModal();
   });
+  dom.exportWheelResultButton?.addEventListener("click", () => {
+    const state = getState();
+    const latest = state.results.find((item) => item.id === latestResultId) || state.results[0];
+    if (!latest) {
+      showToast(t("no_results"));
+      return;
+    }
+    closeModal();
+    drawStudio?.openExportDialog(latest);
+  });
   dom.closeResultButton.addEventListener("click", closeModal);
 
   dom.shortcutButton.addEventListener("click", () => openModal(dom.shortcutModal));
@@ -3133,8 +3232,9 @@ function bindEvents() {
 }
 
 function buildLocalizedIndexUrl(langCode) {
-  const url = new URL("/", SITE_ORIGIN);
-  if (langCode && langCode !== "en") {
+  const url = new URL("./", window.location.href);
+  url.search = "";
+  if (langCode && langCode !== "es") {
     url.searchParams.set("lang", langCode);
   }
   return url.toString();
@@ -3177,7 +3277,7 @@ function syncHreflang() {
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
 
     // Force update checks so stale app-shell assets are replaced promptly.
     registration.update().catch(() => {});
@@ -3196,7 +3296,7 @@ async function registerServiceWorker() {
 }
 
 async function bootstrap() {
-  const initialLanguage = await initI18n();
+  const initialLanguage = await initI18n("es");
   applyTranslations(document);
   renderThemeOptions();
   renderLanguageMenu();
@@ -3258,6 +3358,28 @@ async function bootstrap() {
   }
 
   audioEngine.setVolume(getState().audio.masterVolume);
+  drawStudio = createDrawStudio({
+    stateManager,
+    showToast,
+    onSelectTab: (tab) => {
+      stateManager.update((draft) => {
+        draft.ui.activeTab = tab;
+      }, { skipSave: true, skipHistory: true, reason: "tab-change" });
+    },
+    onPlayWinSound: () => {
+      const liveState = getState();
+      if (liveState.audio.winEnabled) {
+        audioEngine.ensureReady();
+        audioEngine.playWinVariant(liveState.audio.winSound || "fanfare");
+      }
+    },
+    onTriggerHaptic: (type) => {
+      triggerHaptic(type, getState().settings);
+    },
+    onExportBackup: () => {
+      exportStateJson();
+    }
+  });
   bindEvents();
   setupFloatingSpinObserver();
   window.addEventListener("beforeunload", cleanupRuntimeResources, { once: true });

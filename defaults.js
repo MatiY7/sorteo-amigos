@@ -1,6 +1,6 @@
 import { makeId } from "./utils.js";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export function createEntry(label, overrides = {}) {
   return {
@@ -8,6 +8,9 @@ export function createEntry(label, overrides = {}) {
     label,
     subtitle: "",
     weight: 1,
+    score: 5,
+    tag: "",
+    captain: false,
     sliceColor: null,
     textColor: null,
     image: null,
@@ -21,24 +24,73 @@ export function createEntry(label, overrides = {}) {
 }
 
 export const TEAM_PICKER_NAMES = [
-  "Noah",
-  "Olivia",
-  "Sofia",
-  "Isla",
-  "Hugo",
-  "Lucía",
-  "Yi-seo",
-  "Minato",
-  "Liam"
+  "Mati",
+  "Sofi",
+  "Lucas",
+  "Cami",
+  "Nico",
+  "Valen",
+  "Fede",
+  "Tomi"
 ];
 
-export const DEFAULT_ENTRIES = TEAM_PICKER_NAMES.map((name) => createEntry(name));
+export const DEFAULT_ENTRIES = [
+  createEntry("Mati", { score: 8, tag: "Delantero", captain: true }),
+  createEntry("Sofi", { score: 8, tag: "Mediocampo", captain: true }),
+  createEntry("Lucas", { score: 7, tag: "Arquero" }),
+  createEntry("Cami", { score: 7, tag: "Arquero" }),
+  createEntry("Nico", { score: 6, tag: "Defensa" }),
+  createEntry("Valen", { score: 6, tag: "Defensa" }),
+  createEntry("Fede", { score: 5, tag: "Mediocampo" }),
+  createEntry("Tomi", { score: 5, tag: "Delantero" })
+];
+
+export const DEFAULT_CONDITIONS = {
+  // Eligibility & probability
+  probabilityMode: "equal", // "equal" | "weight" | "score" | "inverse-wins"
+  autoEliminateOnWin: false,
+  excludeRecentWinners: 0,
+  maxWinsCap: 0,
+  minScore: null,
+  maxScore: null,
+  includeTags: [],
+  excludeTags: [],
+
+  // Mode: Posicionamiento / Ranking
+  rankingTopN: 0, // 0 = all eligible
+  rankingStrategy: "weighted", // "random" | "weighted" | "score-plus-luck" | "strict-score"
+  luckFactor: 50, // 0..100
+  highlightLast: true,
+  lockedPositions: [], // [{ id, entryId, position }] (-1 = last)
+
+  // Mode: Elegir el mejor / Ganador
+  bestSubMode: "single", // "single" | "multi" | "best-of" | "tournament" | "last-standing" | "highest-score"
+  winnerCount: 2,
+  bestOfRounds: 5,
+  tournamentSeeded: true,
+  tournamentUseWeights: true,
+
+  // Mode: Grupos / Equipos
+  groupSplitBy: "count", // "count" | "size"
+  groupCount: 2,
+  groupSize: 4,
+  groupNames: "",
+  balanceByScore: true,
+  balanceByTag: true,
+  spreadCaptains: true,
+  randomCaptain: true,
+  remainderStrategy: "distribute", // "distribute" | "random" | "bench"
+  mustTogether: [], // [{ id, entryIds: [idA, idB, ...] }]
+  mustSeparate: [], // [{ id, entryIds: [idA, idB] }]
+  fixedGroups: [] // [{ id, entryId, groupIndex }]
+};
 
 export const DEFAULT_STATE = {
   schemaVersion: SCHEMA_VERSION,
-  title: "My Wheel",
+  title: "Sorteo con Amigos",
   description: "",
   entries: DEFAULT_ENTRIES,
+  conditions: DEFAULT_CONDITIONS,
   tournament: {
     rounds: [],
     winnerId: null,
@@ -104,17 +156,19 @@ export const DEFAULT_STATE = {
     spinEnabled: false
   },
   ui: {
-    language: "en",
+    language: "es",
     activeTab: "entries",
+    activeDrawMode: "ranking", // "ranking" | "best" | "groups"
+    historyFilter: "all", // "all" | "wheel" | "ranking" | "best" | "groups"
     firstRunHintDismissed: false
   }
 };
 
 export const SUPPORTED_LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "vi", label: "Tiếng Việt" },
   { code: "es", label: "Español" },
+  { code: "en", label: "English" },
   { code: "pt", label: "Português" },
+  { code: "vi", label: "Tiếng Việt" },
   { code: "fr", label: "Français" },
   { code: "de", label: "Deutsch" },
   { code: "ja", label: "日本語" },
@@ -123,4 +177,4 @@ export const SUPPORTED_LANGUAGES = [
   { code: "id", label: "Bahasa Indonesia" }
 ];
 
-export const HREFLANG_CODES = ["en", "vi", "es", "pt", "fr", "de", "ja", "ko", "zh", "id"];
+export const HREFLANG_CODES = ["es", "en", "pt", "vi", "fr", "de", "ja", "ko", "zh", "id"];

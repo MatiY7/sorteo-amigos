@@ -1,10 +1,19 @@
-import { DEFAULT_STATE, SCHEMA_VERSION } from "./defaults.js";
+import { DEFAULT_STATE, SCHEMA_VERSION, createEntry } from "./defaults.js";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+const CANONICAL_ENTRY = createEntry("");
 
 export function encodeWheelConfig(config, { spinOnly = false } = {}) {
-  const stripped = stripDefaults(config, DEFAULT_STATE);
+  const sanitizedConfig = {
+    ...(config || {}),
+    results: []
+  };
+  const baseDefaults = {
+    ...DEFAULT_STATE,
+    entries: [CANONICAL_ENTRY]
+  };
+  const stripped = stripDefaults(sanitizedConfig, baseDefaults);
   if (spinOnly) {
     stripped.settings = {
       ...(stripped.settings || {}),

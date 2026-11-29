@@ -1,49 +1,48 @@
-const CACHE_VERSION = "wheel-spinner-v4-20260420-1";
+const CACHE_VERSION = "sorteo-amigos-v5-20261128-3";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 
 const APP_SHELL_ASSETS = [
-  "/",
-  "/index.html",
-  "/styles.css",
-  "/app.js",
-  "/audio-engine.js",
-  "/defaults.js",
-  "/i18n.js",
-  "/share-codec.js",
-  "/state-manager.js",
-  "/templates.js",
-  "/themes.js",
-  "/utils.js",
-  "/wheel-engine.js",
-  "/wheel-library.js",
-  "/support.css",
-  "/support.js",
-  "/about.html",
-  "/fairness.html",
-  "/privacy.html",
-  "/help.html",
-  "/manifest.json",
-  "/favicon.ico",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/og-image.png",
-  "/og-image.svg",
-  "/sitemap.xml",
-  "/CNAME",
-  "/lang/en.json",
-  "/lang/vi.json",
-  "/lang/es.json",
-  "/lang/pt.json",
-  "/lang/fr.json",
-  "/lang/de.json",
-  "/lang/ja.json",
-  "/lang/ko.json",
-  "/lang/zh.json",
-  "/lang/id.json"
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./audio-engine.js",
+  "./defaults.js",
+  "./draw-engine.js",
+  "./draw-studio.js",
+  "./result-exporter.js",
+  "./i18n.js",
+  "./share-codec.js",
+  "./state-manager.js",
+  "./templates.js",
+  "./themes.js",
+  "./utils.js",
+  "./wheel-engine.js",
+  "./wheel-library.js",
+  "./support.css",
+  "./support.js",
+  "./about.html",
+  "./fairness.html",
+  "./privacy.html",
+  "./help.html",
+  "./manifest.json",
+  "./favicon.ico",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./lang/es.json",
+  "./lang/en.json",
+  "./lang/pt.json",
+  "./lang/vi.json",
+  "./lang/fr.json",
+  "./lang/de.json",
+  "./lang/ja.json",
+  "./lang/ko.json",
+  "./lang/zh.json",
+  "./lang/id.json"
 ];
 
 const APP_SHELL_PATHS = new Set(APP_SHELL_ASSETS.map((assetPath) => {
-  const assetUrl = new URL(assetPath, self.location.origin);
+  const assetUrl = new URL(assetPath, self.registration?.scope || self.location.href);
   return assetUrl.pathname;
 }));
 
@@ -78,7 +77,6 @@ self.addEventListener("fetch", (event) => {
   const pathname = url.pathname;
   const isNavigation = request.mode === "navigate";
 
-  // Network-first avoids stale app-shell mismatches after deployments.
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -86,7 +84,7 @@ self.addEventListener("fetch", (event) => {
           const responseClone = response.clone();
           caches.open(APP_SHELL_CACHE).then((cache) => {
             if (isNavigation) {
-              const navigationCacheKey = isCacheablePath(pathname) ? pathname : "/index.html";
+              const navigationCacheKey = isCacheablePath(pathname) ? pathname : "./index.html";
               cache.put(navigationCacheKey, responseClone);
               return;
             }
@@ -102,7 +100,7 @@ self.addEventListener("fetch", (event) => {
         if (isNavigation) {
           const cachedPage = await cache.match(pathname);
           if (cachedPage) return cachedPage;
-          const fallback = await cache.match("/index.html");
+          const fallback = await cache.match("./index.html");
           return fallback || Response.error();
         }
 
