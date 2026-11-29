@@ -79,7 +79,7 @@
   "reduce_motion_override": "Permitir animaciones aunque el sistema reduzca movimiento",
   "probability_inspector": "Inspector de probabilidades",
   "equal_probability": "Probabilidad igual",
-  "privacy_short": "Los datos de tu ruleta se quedan en este dispositivo. Sin cuentas. Sin anuncios.",
+  "privacy_short": "Tus datos e historial se quedan en este dispositivo. Sin cuentas.",
   "about": "Acerca de",
   "fairness": "Transparencia",
   "privacy": "Privacidad",
@@ -601,5 +601,9 @@
   "reason_above_max_score": "nivel mayor al máximo",
   "reason_tag_not_included": "rol no incluido",
   "reason_tag_excluded": "rol excluido",
-  "shared_ok": "Listo para compartir."
+  "shared_ok": "Listo para compartir.",
+  "sponsor_label": "Patrocinado por",
+  "sponsor_tagline": "Noticias de Argentina, cotizaciones y servicios",
+  "sponsor_visit": "Visitar",
+  "sponsor_png_footer": "Patrocinado por Arginfo.com"
 }

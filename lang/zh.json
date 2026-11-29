@@ -79,7 +79,7 @@
   "reduce_motion_override": "即使在简化运动模式下也允许动画",
   "probability_inspector": "概率检验员",
   "equal_probability": "等概率模式",
-  "privacy_short": "你的转盘数据保存在此设备上。无需账号。无广告。",
+  "privacy_short": "您的数据与历史记录仅保存在本设备，无需注册账号。",
   "about": "关于",
   "fairness": "公平性",
   "privacy": "隐私",
@@ -467,5 +467,9 @@
   "win_fanfare": "号角",
   "win_sound_variant": "赢得声音变体",
   "win_sparkle": "闪闪发光",
-  "no_stats_yet": "暂无统计。转动开始吧。"
+  "no_stats_yet": "暂无统计。转动开始吧。",
+  "sponsor_label": "赞助支持",
+  "sponsor_tagline": "阿根廷资讯网 · 新闻、汇率与生活服务",
+  "sponsor_visit": "访问",
+  "sponsor_png_footer": "Arginfo.com 赞助"
 }

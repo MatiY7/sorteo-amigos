@@ -451,7 +451,30 @@
     </div>
 
     <footer class="app-footer">
-      <p>🔒 <span data-i18n="privacy_short"></span></p>
+      <a class="sponsor-card" href="https://arginfo.com" target="_blank" rel="noopener noreferrer sponsored" aria-label="Patrocinado por Arginfo.com — Noticias de Argentina, cotizaciones y servicios">
+        <span class="sponsor-emblem" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="10" fill="url(#arginfoGrad)"/>
+            <circle cx="18" cy="11.5" r="3.4" fill="#FFD166"/>
+            <path d="M11 26L18 14.5L25 26H21.6L18 19.8L14.4 26H11Z" fill="#FFFFFF"/>
+            <defs>
+              <linearGradient id="arginfoGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38BDF8"/>
+                <stop offset="1" stop-color="#0284C7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="sponsor-copy">
+          <span class="sponsor-kicker" data-i18n="sponsor_label">Patrocinado por</span>
+          <strong class="sponsor-name">Arginfo.com</strong>
+          <small class="sponsor-tagline" data-i18n="sponsor_tagline">Noticias de Argentina, cotizaciones y servicios</small>
+        </span>
+        <span class="sponsor-cta" aria-hidden="true">
+          <span data-i18n="sponsor_visit">Visitar</span> ↗
+        </span>
+      </a>
+      <p class="footer-privacy">🔒 <span data-i18n="privacy_short"></span></p>
     </footer>
   </div>
 

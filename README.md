@@ -3,7 +3,8 @@
 **App web instalable (PWA) para sorteos con condiciones pensada para celular y grupos de amigos.**  
 Funciona 100% en el navegador, sin cuentas, sin publicidad, **sin internet (offline)** y con **historial local** en cada dispositivo.
 
-👉 **Probar ahora:** https://matiy7.github.io/sorteo-amigos/
+👉 **Probar ahora:** https://matiy7.github.io/sorteo-amigos/  
+🤝 **Patrocinado por:** [Arginfo.com](https://arginfo.com) — *Noticias de Argentina, cotizaciones y servicios*
 
 ---
 

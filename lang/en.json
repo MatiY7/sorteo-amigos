@@ -79,7 +79,7 @@
   "reduce_motion_override": "Allow animations even in reduced-motion mode",
   "probability_inspector": "Probability inspector",
   "equal_probability": "Equal probability mode",
-  "privacy_short": "Your wheel data stays on this device. No accounts. No ads.",
+  "privacy_short": "Your data and history stay on this device. No accounts.",
   "about": "About",
   "fairness": "Fairness",
   "privacy": "Privacy",
@@ -601,5 +601,9 @@
   "reason_above_max_score": "above max score",
   "reason_tag_not_included": "role not included",
   "reason_tag_excluded": "role excluded",
-  "shared_ok": "Ready to share."
+  "shared_ok": "Ready to share.",
+  "sponsor_label": "Sponsored by",
+  "sponsor_tagline": "Argentina news, exchange rates & community services",
+  "sponsor_visit": "Visit",
+  "sponsor_png_footer": "Sponsored by Arginfo.com"
 }

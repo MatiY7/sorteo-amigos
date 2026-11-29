@@ -137,9 +137,8 @@ export function formatResultAsText(result, state, locale = "es", t = (k) => k) {
   const metaParts = [];
   if (result.verificationHash) metaParts.push(`#${result.verificationHash}`);
   if (result.randomMeta?.seeded) metaParts.push(`seed:${result.randomMeta.seedValue}`);
-  if (metaParts.length) {
-    lines.push(`🔒 ${metaParts.join(" · ")}`);
-  }
+  metaParts.push("arginfo.com");
+  lines.push(`🔒 ${metaParts.join(" · ")}`);
 
   return lines.join("\n").trim();
 }
@@ -628,7 +627,7 @@ export function renderResultCardCanvas(result, state, locale = "es", t = (k) => 
   ctx.fillText(footerLeft, 64, height - 52);
 
   ctx.textAlign = "right";
-  ctx.fillText("Sorteo Amigos PWA", width - 64, height - 52);
+  ctx.fillText(`Sorteo Amigos · ${t("sponsor_png_footer")}`, width - 64, height - 52);
 
   return canvas;
 }
