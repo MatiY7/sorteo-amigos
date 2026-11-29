@@ -4,6 +4,8 @@ import {
   createRandomStream,
   getActiveConditionsSummary,
   getEligibleEntries,
+  isConditionsEnabled,
+  isScoresEnabled,
   normalizeTag,
   runBestDraw,
   runGroupsDraw,
@@ -88,8 +90,11 @@ export function createDrawStudio({
 
   const el = {
     drawTitleInput: document.querySelector("#drawTitleInput"),
+    entriesScoresToggleBtn: document.querySelector("#entriesScoresToggleBtn"),
     conditionsBadge: document.querySelector("#conditionsBadge"),
     studioEligibleSummary: document.querySelector("#studioEligibleSummary"),
+    quickCondToggleBtn: document.querySelector("#quickCondToggleBtn"),
+    quickScoresToggleBtn: document.querySelector("#quickScoresToggleBtn"),
     studioGoConditionsBtn: document.querySelector("#studioGoConditionsBtn"),
     modePills: Array.from(document.querySelectorAll(".mode-pill")),
     modePanels: {
@@ -123,6 +128,7 @@ export function createDrawStudio({
     groupSizeInput: document.querySelector("#groupSizeInput"),
     groupNamesInput: document.querySelector("#groupNamesInput"),
     remainderStrategySelect: document.querySelector("#remainderStrategySelect"),
+    balanceByScoreLabel: document.querySelector("#balanceByScoreLabel"),
     balanceByScoreToggle: document.querySelector("#balanceByScoreToggle"),
     balanceByTagToggle: document.querySelector("#balanceByTagToggle"),
     spreadCaptainsToggle: document.querySelector("#spreadCaptainsToggle"),
@@ -130,6 +136,11 @@ export function createDrawStudio({
     runGroupsButton: document.querySelector("#runGroupsButton"),
     studioResultStage: document.querySelector("#studioResultStage"),
     // Conditions tab
+    conditionsEnabledToggle: document.querySelector("#conditionsEnabledToggle"),
+    useScoresToggle: document.querySelector("#useScoresToggle"),
+    conditionsPausedBanner: document.querySelector("#conditionsPausedBanner"),
+    conditionsRulesWrap: document.querySelector("#conditionsRulesWrap"),
+    scoreFiltersRow: document.querySelector("#scoreFiltersRow"),
     conditionsEligibleText: document.querySelector("#conditionsEligibleText"),
     conditionsExcludedList: document.querySelector("#conditionsExcludedList"),
     resetConditionsButton: document.querySelector("#resetConditionsButton"),
@@ -171,6 +182,7 @@ export function createDrawStudio({
     entryEditorDialog: document.querySelector("#entryEditorDialog"),
     entryEditorForm: document.querySelector("#entryEditorForm"),
     editEntryName: document.querySelector("#editEntryName"),
+    editEntryScoreGroup: document.querySelector("#editEntryScoreGroup"),
     editEntryScore: document.querySelector("#editEntryScore"),
     editEntryWeight: document.querySelector("#editEntryWeight"),
     editEntryTag: document.querySelector("#editEntryTag"),
@@ -365,7 +377,7 @@ export function createDrawStudio({
         const parts = [];
         if (p.tag) parts.push(p.tag);
         if (p.combinedScore !== null && p.combinedScore !== undefined) parts.push(`${p.combinedScore} pts`);
-        else parts.push(`${t("score_short")} ${p.score}`);
+        else if (payload.useScores !== false) parts.push(`${t("score_short")} ${p.score}`);
         metaEl.textContent = parts.join(" · ");
         row.append(posEl, nameEl, metaEl);
         list.appendChild(row);
@@ -424,7 +436,7 @@ export function createDrawStudio({
           lbl.textContent = w.label;
           const meta = document.createElement("span");
           meta.className = "ranking-meta";
-          meta.textContent = [w.tag, `${t("score_short")} ${w.score}`].filter(Boolean).join(" · ");
+          meta.textContent = [w.tag, payload.useScores !== false ? `${t("score_short")} ${w.score}` : ""].filter(Boolean).join(" · ");
           row.append(pos, lbl, meta);
           list.appendChild(row);
         });
@@ -505,6 +517,7 @@ export function createDrawStudio({
       card.appendChild(createExportBar(resultToShow, () => triggerDraw("best")));
     } else if (resultToShow.kind === "groups") {
       const presetColors = THEME_PRESETS[state.theme?.preset]?.colors || THEME_PRESETS.rainbow.colors;
+      const showScores = payload.useScores !== false;
       const grid = document.createElement("div");
       grid.className = "groups-grid";
 
@@ -517,10 +530,13 @@ export function createDrawStudio({
         head.className = "group-card-head";
         const gTitle = document.createElement("strong");
         gTitle.textContent = `${group.name} (${group.members.length})`;
-        const gScore = document.createElement("span");
-        gScore.className = "group-score-pill";
-        gScore.textContent = `${t("score_avg_short")} ${group.avgScore}`;
-        head.append(gTitle, gScore);
+        head.appendChild(gTitle);
+        if (showScores) {
+          const gScore = document.createElement("span");
+          gScore.className = "group-score-pill";
+          gScore.textContent = `${t("score_avg_short")} ${group.avgScore}`;
+          head.appendChild(gScore);
+        }
 
         const ul = document.createElement("ul");
         ul.className = "group-members-list";
@@ -531,7 +547,7 @@ export function createDrawStudio({
           nameSpan.textContent = `${m.isCaptain ? "⭐ " : ""}${m.label}`;
           const metaSpan = document.createElement("span");
           metaSpan.className = "group-member-meta";
-          metaSpan.textContent = [m.tag, `${t("score_short")} ${m.score}`].filter(Boolean).join(" · ");
+          metaSpan.textContent = [m.tag, showScores ? `${t("score_short")} ${m.score}` : ""].filter(Boolean).join(" · ");
           li.append(nameSpan, metaSpan);
           ul.appendChild(li);
         });
@@ -550,20 +566,26 @@ export function createDrawStudio({
 
       if (payload.report) {
         const rep = document.createElement("div");
-        rep.className = `constraints-report ${payload.report.allHardSatisfied ? "is-ok" : "is-warn"}`;
-        if (payload.report.allHardSatisfied) {
-          rep.textContent = `✅ ${t("rules_all_satisfied")} · ${t("score_diff_short")}: ${payload.report.scoreSpread}`;
+        if (payload.report.conditionsPaused) {
+          rep.className = "constraints-report";
+          rep.textContent = `🎲 ${t("conditions_paused_short")}`;
         } else {
-          const details = (payload.report.violations || [])
-            .map((v) => {
-              if (v.type === "must-separate") return `≠ (${v.names.join(", ")})`;
-              if (v.type === "must-together") return `🤝 (${v.names.join(", ")})`;
-              if (v.type === "fixed-group") return `📌 ${v.names[0]} → ${v.groupName}`;
-              return "";
-            })
-            .filter(Boolean)
-            .join(" · ");
-          rep.textContent = `⚠️ ${t("rules_partial_warning")}${details ? `: ${details}` : ""}`;
+          rep.className = `constraints-report ${payload.report.allHardSatisfied ? "is-ok" : "is-warn"}`;
+          if (payload.report.allHardSatisfied) {
+            const diffStr = showScores ? ` · ${t("score_diff_short")}: ${payload.report.scoreSpread}` : "";
+            rep.textContent = `✅ ${t("rules_all_satisfied")}${diffStr}`;
+          } else {
+            const details = (payload.report.violations || [])
+              .map((v) => {
+                if (v.type === "must-separate") return `≠ (${v.names.join(", ")})`;
+                if (v.type === "must-together") return `🤝 (${v.names.join(", ")})`;
+                if (v.type === "fixed-group") return `📌 ${v.names[0]} → ${v.groupName}`;
+                return "";
+              })
+              .filter(Boolean)
+              .join(" · ");
+            rep.textContent = `⚠️ ${t("rules_partial_warning")}${details ? `: ${details}` : ""}`;
+          }
         }
         card.appendChild(rep);
       }
@@ -580,7 +602,15 @@ export function createDrawStudio({
     let result = null;
     if (mode === "ranking") result = runRankingDraw(state, stream);
     else if (mode === "best") result = runBestDraw(state, stream);
-    else if (mode === "groups") result = runGroupsDraw(state, stream);
+    else if (mode === "groups") {
+      result = runGroupsDraw(state, stream, {
+        groupPrefix: t("group_word"),
+        formatHeadline: ({ groupsCount, activeCount, benchCount }) => t(
+          benchCount > 0 ? "groups_headline_bench" : "groups_headline",
+          { groups: groupsCount, count: activeCount, bench: benchCount }
+        )
+      });
+    }
     recordDrawResult(result);
   }
 
@@ -605,6 +635,8 @@ export function createDrawStudio({
 
   function renderConditionsPanel(state) {
     const cond = state.conditions || {};
+    const condOn = isConditionsEnabled(state);
+    const scoresOn = isScoresEnabled(state);
     const { eligible, excluded } = getEligibleEntries(state);
     const totalNamed = state.entries.filter((e) => String(e.label || "").trim()).length;
     const statusText = t("cond_live_status", { eligible: eligible.length, total: totalNamed });
@@ -612,11 +644,52 @@ export function createDrawStudio({
     if (el.studioEligibleSummary) el.studioEligibleSummary.textContent = statusText;
     if (el.conditionsEligibleText) el.conditionsEligibleText.textContent = statusText;
 
+    // Master switches & quick pills
+    if (el.conditionsEnabledToggle) el.conditionsEnabledToggle.checked = condOn;
+    if (el.useScoresToggle) el.useScoresToggle.checked = scoresOn;
+    if (el.conditionsPausedBanner) el.conditionsPausedBanner.classList.toggle("hidden", condOn);
+    if (el.conditionsRulesWrap) el.conditionsRulesWrap.classList.toggle("is-paused", !condOn);
+    if (el.scoreFiltersRow) el.scoreFiltersRow.classList.toggle("hidden", !scoresOn);
+    if (el.balanceByScoreLabel) {
+      el.balanceByScoreLabel.classList.toggle("is-dimmed", !scoresOn || !condOn);
+    }
+    if (el.balanceByScoreToggle) {
+      el.balanceByScoreToggle.disabled = !scoresOn || !condOn || Boolean(state.settings.spinOnly);
+    }
+
+    if (el.quickCondToggleBtn) {
+      el.quickCondToggleBtn.classList.toggle("is-on", condOn);
+      el.quickCondToggleBtn.setAttribute("aria-pressed", String(condOn));
+      el.quickCondToggleBtn.textContent = condOn ? `⚡ ${t("cond_on_pill")}` : `⏸ ${t("cond_off_pill")}`;
+    }
+    [el.quickScoresToggleBtn, el.entriesScoresToggleBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.classList.toggle("is-on", scoresOn);
+      btn.setAttribute("aria-pressed", String(scoresOn));
+      btn.textContent = scoresOn ? `📊 ${t("scores_on_pill")}` : `📊 ${t("scores_off_pill")}`;
+    });
+
+    // Disable score-dependent dropdown options gracefully when levels are OFF
+    const probScoreOpt = el.probabilityModeSelect?.querySelector('option[value="score"]');
+    if (probScoreOpt) probScoreOpt.disabled = !scoresOn;
+    el.rankingStrategySelect?.querySelectorAll('option[value="score-plus-luck"], option[value="strict-score"]').forEach((opt) => {
+      opt.disabled = !scoresOn;
+    });
+    const bestHighOpt = el.bestSubModeSelect?.querySelector('option[value="highest-score"]');
+    if (bestHighOpt) bestHighOpt.disabled = !scoresOn;
+
     // Active conditions badge on wheel
     const activeBadges = getActiveConditionsSummary(state);
     if (el.conditionsBadge) {
-      el.conditionsBadge.classList.toggle("hidden", activeBadges.length === 0);
-      el.conditionsBadge.textContent = t("cond_active_badge", { count: activeBadges.length });
+      if (!condOn) {
+        el.conditionsBadge.classList.remove("hidden");
+        el.conditionsBadge.classList.add("is-paused-badge");
+        el.conditionsBadge.textContent = `⏸ ${t("cond_off_pill")}`;
+      } else {
+        el.conditionsBadge.classList.remove("is-paused-badge");
+        el.conditionsBadge.classList.toggle("hidden", activeBadges.length === 0);
+        el.conditionsBadge.textContent = t("cond_active_badge", { count: activeBadges.length });
+      }
     }
 
     // Excluded list
@@ -900,6 +973,9 @@ export function createDrawStudio({
     editingEntryId = entryId;
     editingEntryColorTouched = false;
     editingEntryColorValue = entry.sliceColor || null;
+    if (el.editEntryScoreGroup) {
+      el.editEntryScoreGroup.classList.toggle("hidden", !isScoresEnabled(state));
+    }
     el.editEntryName.value = entry.label || "";
     el.editEntryScore.value = String(entry.score ?? 5);
     el.editEntryWeight.value = String(entry.weight ?? 1);
@@ -976,6 +1052,36 @@ export function createDrawStudio({
 
     el.conditionsBadge?.addEventListener("click", () => onSelectTab?.("conditions"));
     el.studioGoConditionsBtn?.addEventListener("click", () => onSelectTab?.("conditions"));
+
+    const toggleConditionsMaster = (nextEnabled) => {
+      updateCondition((c) => {
+        c.enabled = Boolean(nextEnabled);
+      }, "conditions-master-toggle");
+      showToast(nextEnabled ? t("cond_turned_on_toast") : t("cond_turned_off_toast"));
+    };
+
+    const toggleScoresMaster = (nextUseScores) => {
+      updateCondition((c) => {
+        c.useScores = Boolean(nextUseScores);
+      }, "scores-master-toggle");
+      showToast(nextUseScores ? t("scores_turned_on_toast") : t("scores_turned_off_toast"));
+    };
+
+    el.conditionsEnabledToggle?.addEventListener("change", () => {
+      toggleConditionsMaster(el.conditionsEnabledToggle.checked);
+    });
+    el.useScoresToggle?.addEventListener("change", () => {
+      toggleScoresMaster(el.useScoresToggle.checked);
+    });
+    el.quickCondToggleBtn?.addEventListener("click", () => {
+      toggleConditionsMaster(!isConditionsEnabled(getState()));
+    });
+    el.quickScoresToggleBtn?.addEventListener("click", () => {
+      toggleScoresMaster(!isScoresEnabled(getState()));
+    });
+    el.entriesScoresToggleBtn?.addEventListener("click", () => {
+      toggleScoresMaster(!isScoresEnabled(getState()));
+    });
 
     // Mode switcher pills
     el.modePills.forEach((btn) => {

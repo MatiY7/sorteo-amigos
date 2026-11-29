@@ -46,6 +46,10 @@ export const DEFAULT_ENTRIES = [
 ];
 
 export const DEFAULT_CONDITIONS = {
+  // Master switches
+  enabled: true,
+  useScores: true,
+
   // Eligibility & probability
   probabilityMode: "equal", // "equal" | "weight" | "score" | "inverse-wins"
   autoEliminateOnWin: false,
@@ -165,16 +169,16 @@ export const DEFAULT_STATE = {
 };
 
 export const SUPPORTED_LANGUAGES = [
-  { code: "es", label: "Español" },
-  { code: "en", label: "English" },
-  { code: "pt", label: "Português" },
-  { code: "vi", label: "Tiếng Việt" },
-  { code: "fr", label: "Français" },
-  { code: "de", label: "Deutsch" },
-  { code: "ja", label: "日本語" },
-  { code: "ko", label: "한국어" },
-  { code: "zh", label: "简体中文" },
-  { code: "id", label: "Bahasa Indonesia" }
+  { code: "es", label: "Español", flag: "🇪🇸" },
+  { code: "en", label: "English", flag: "🇺🇸" },
+  { code: "pt", label: "Português", flag: "🇧🇷" },
+  { code: "zh", label: "简体中文", flag: "🇨🇳" },
+  { code: "fr", label: "Français", flag: "🇫🇷" },
+  { code: "de", label: "Deutsch", flag: "🇩🇪" },
+  { code: "ja", label: "日本語", flag: "🇯🇵" },
+  { code: "ko", label: "한국어", flag: "🇰🇷" },
+  { code: "vi", label: "Tiếng Việt", flag: "🇻🇳" },
+  { code: "id", label: "Bahasa Indonesia", flag: "🇮🇩" }
 ];
 
 export const HREFLANG_CODES = ["es", "en", "pt", "vi", "fr", "de", "ja", "ko", "zh", "id"];

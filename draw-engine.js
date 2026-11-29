@@ -95,19 +95,29 @@ export function getRecentWinnerIds(results = [], count = 0) {
   return winnerIds;
 }
 
+export function isConditionsEnabled(state) {
+  return state?.conditions?.enabled !== false;
+}
+
+export function isScoresEnabled(state) {
+  return state?.conditions?.useScores !== false;
+}
+
 export function getEligibleEntries(state) {
   const entries = Array.isArray(state?.entries) ? state.entries : [];
   const cond = state?.conditions || {};
-  const recentIds = getRecentWinnerIds(state?.results, cond.excludeRecentWinners);
-  const maxWinsCap = Math.max(0, Number.parseInt(cond.maxWinsCap, 10) || 0);
-  const minScore = cond.minScore !== null && cond.minScore !== "" && cond.minScore !== undefined
+  const condOn = isConditionsEnabled(state);
+  const scoresOn = isScoresEnabled(state);
+  const recentIds = condOn ? getRecentWinnerIds(state?.results, cond.excludeRecentWinners) : new Set();
+  const maxWinsCap = condOn ? Math.max(0, Number.parseInt(cond.maxWinsCap, 10) || 0) : 0;
+  const minScore = condOn && scoresOn && cond.minScore !== null && cond.minScore !== "" && cond.minScore !== undefined
     ? Number(cond.minScore)
     : null;
-  const maxScore = cond.maxScore !== null && cond.maxScore !== "" && cond.maxScore !== undefined
+  const maxScore = condOn && scoresOn && cond.maxScore !== null && cond.maxScore !== "" && cond.maxScore !== undefined
     ? Number(cond.maxScore)
     : null;
-  const includeSet = new Set((cond.includeTags || []).map(normalizeTag).filter(Boolean));
-  const excludeSet = new Set((cond.excludeTags || []).map(normalizeTag).filter(Boolean));
+  const includeSet = condOn ? new Set((cond.includeTags || []).map(normalizeTag).filter(Boolean)) : new Set();
+  const excludeSet = condOn ? new Set((cond.excludeTags || []).map(normalizeTag).filter(Boolean)) : new Set();
 
   const eligible = [];
   const excluded = [];
@@ -137,10 +147,16 @@ export function getEligibleEntries(state) {
 }
 
 export function computeEffectiveWeight(entry, state) {
+  if (!isConditionsEnabled(state)) {
+    return 1;
+  }
   const cond = state?.conditions || {};
   let mode = cond.probabilityMode || "equal";
   if (mode === "equal" && state?.settings?.showWeights) {
     mode = "weight";
+  }
+  if (mode === "score" && !isScoresEnabled(state)) {
+    mode = "equal";
   }
 
   switch (mode) {
@@ -159,9 +175,12 @@ export function computeEffectiveWeight(entry, state) {
 }
 
 export function getActiveConditionsSummary(state) {
+  if (!isConditionsEnabled(state)) return [];
   const cond = state?.conditions || {};
+  const scoresOn = isScoresEnabled(state);
   const badges = [];
-  const mode = cond.probabilityMode || (state?.settings?.showWeights ? "weight" : "equal");
+  let mode = cond.probabilityMode || (state?.settings?.showWeights ? "weight" : "equal");
+  if (mode === "score" && !scoresOn) mode = "equal";
   if (mode !== "equal") badges.push({ key: "probability", value: mode });
   if (cond.autoEliminateOnWin) badges.push({ key: "autoEliminate", value: true });
   if ((Number(cond.excludeRecentWinners) || 0) > 0) {
@@ -170,10 +189,10 @@ export function getActiveConditionsSummary(state) {
   if ((Number(cond.maxWinsCap) || 0) > 0) {
     badges.push({ key: "maxWinsCap", value: Number(cond.maxWinsCap) });
   }
-  if (cond.minScore !== null && cond.minScore !== "" && cond.minScore !== undefined) {
+  if (scoresOn && cond.minScore !== null && cond.minScore !== "" && cond.minScore !== undefined) {
     badges.push({ key: "minScore", value: Number(cond.minScore) });
   }
-  if (cond.maxScore !== null && cond.maxScore !== "" && cond.maxScore !== undefined) {
+  if (scoresOn && cond.maxScore !== null && cond.maxScore !== "" && cond.maxScore !== undefined) {
     badges.push({ key: "maxScore", value: Number(cond.maxScore) });
   }
   if ((cond.includeTags || []).length > 0) badges.push({ key: "includeTags", value: cond.includeTags.length });
@@ -234,8 +253,13 @@ export function runRankingDraw(state, providedStream = null) {
   }
 
   const cond = state.conditions || {};
+  const condOn = isConditionsEnabled(state);
+  const scoresOn = isScoresEnabled(state);
   const total = eligible.length;
-  const strategy = cond.rankingStrategy || "weighted";
+  let strategy = condOn ? (cond.rankingStrategy || "weighted") : "random";
+  if (!scoresOn && (strategy === "score-plus-luck" || strategy === "strict-score")) {
+    strategy = "random";
+  }
   const luckFactor = clamp(Number(cond.luckFactor ?? 50), 0, 100);
   const topN = Math.max(0, Number.parseInt(cond.rankingTopN, 10) || 0);
   const highlightLast = cond.highlightLast !== false;
@@ -245,7 +269,7 @@ export function runRankingDraw(state, providedStream = null) {
   const lockedEntryIds = new Set();
   const warnings = [];
 
-  for (const rule of (cond.lockedPositions || [])) {
+  for (const rule of (condOn ? (cond.lockedPositions || []) : [])) {
     if (!rule || !eligibleById.has(rule.entryId)) continue;
     if (lockedEntryIds.has(rule.entryId)) continue;
     const rawPos = Number.parseInt(rule.position, 10);
@@ -326,6 +350,8 @@ export function runRankingDraw(state, providedStream = null) {
   const payload = {
     strategy,
     luckFactor: strategy === "score-plus-luck" ? luckFactor : null,
+    conditionsEnabled: condOn,
+    useScores: scoresOn,
     totalEligible: total,
     topN: visibleCount,
     highlightLast,
@@ -371,7 +397,12 @@ export function runBestDraw(state, providedStream = null) {
   }
 
   const cond = state.conditions || {};
-  const subMode = cond.bestSubMode || "single";
+  const condOn = isConditionsEnabled(state);
+  const scoresOn = isScoresEnabled(state);
+  let subMode = cond.bestSubMode || "single";
+  if (subMode === "highest-score" && !scoresOn) {
+    subMode = "single";
+  }
   const timestamp = Date.now();
   const weights = eligible.map((e) => computeEffectiveWeight(e, state));
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
@@ -539,6 +570,11 @@ export function runBestDraw(state, providedStream = null) {
     };
   }
 
+  if (payload) {
+    payload.useScores = scoresOn;
+    payload.conditionsEnabled = condOn;
+  }
+
   const randomMeta = stream.getMeta();
   const verificationHash = buildVerificationHash("best", payload, timestamp, randomMeta);
 
@@ -579,13 +615,20 @@ function buildSeededOrder(size) {
 
 function buildAndSimulateTournament(eligible, state, stream) {
   const cond = state.conditions || {};
-  const seeded = cond.tournamentSeeded !== false;
-  const useWeights = cond.tournamentUseWeights !== false;
+  const condOn = isConditionsEnabled(state);
+  const scoresOn = isScoresEnabled(state);
+  const seeded = condOn && cond.tournamentSeeded !== false;
+  const useWeights = condOn && cond.tournamentUseWeights !== false;
 
   let ordered;
   if (seeded) {
     ordered = eligible
-      .map((e) => ({ entry: e, cap: e.captain ? 1 : 0, score: Number(e.score) || 0, tie: stream.nextFloat() }))
+      .map((e) => ({
+        entry: e,
+        cap: e.captain ? 1 : 0,
+        score: scoresOn ? (Number(e.score) || 0) : 0,
+        tie: stream.nextFloat()
+      }))
       .sort((a, b) => (b.cap - a.cap) || (b.score - a.score) || (b.tie - a.tie))
       .map((x) => x.entry);
   } else {
@@ -672,7 +715,7 @@ function buildAndSimulateTournament(eligible, state, stream) {
 // ============================================================================
 // MODE 3: GRUPOS / EQUIPOS CON MOTOR DE RESTRICCIONES Y BALANCEO
 // ============================================================================
-export function runGroupsDraw(state, providedStream = null) {
+export function runGroupsDraw(state, providedStream = null, labels = {}) {
   const stream = providedStream || createRandomStream(state.settings);
   const { eligible, excluded } = getEligibleEntries(state);
   if (eligible.length < 2) {
@@ -680,6 +723,9 @@ export function runGroupsDraw(state, providedStream = null) {
   }
 
   const cond = state.conditions || {};
+  const condOn = isConditionsEnabled(state);
+  const scoresOn = isScoresEnabled(state);
+  const groupPrefix = labels.groupPrefix || "Grupo";
   const splitBy = cond.groupSplitBy || "count";
   const remainderStrategy = cond.remainderStrategy || "distribute";
 
@@ -698,29 +744,35 @@ export function runGroupsDraw(state, providedStream = null) {
     numGroups = clamp(Number.parseInt(cond.groupCount, 10) || 2, 2, eligible.length);
   }
 
-  // Filter constraints to eligible entries
+  // Filter constraints to eligible entries (bypass all when conditions master switch is OFF)
   const eligibleIds = new Set(eligible.map((e) => e.id));
   const fixedMap = new Map();
-  for (const rule of (cond.fixedGroups || [])) {
-    if (!rule || !eligibleIds.has(rule.entryId)) continue;
-    const gIdx = clamp(Number.parseInt(rule.groupIndex, 10) || 0, 0, numGroups - 1);
-    fixedMap.set(rule.entryId, gIdx);
+  if (condOn) {
+    for (const rule of (cond.fixedGroups || [])) {
+      if (!rule || !eligibleIds.has(rule.entryId)) continue;
+      const gIdx = clamp(Number.parseInt(rule.groupIndex, 10) || 0, 0, numGroups - 1);
+      fixedMap.set(rule.entryId, gIdx);
+    }
   }
 
   const togetherPairs = [];
-  for (const rule of (cond.mustTogether || [])) {
-    const ids = (rule?.entryIds || []).filter((id) => eligibleIds.has(id));
-    for (let i = 1; i < ids.length; i += 1) {
-      togetherPairs.push([ids[0], ids[i]]);
+  if (condOn) {
+    for (const rule of (cond.mustTogether || [])) {
+      const ids = (rule?.entryIds || []).filter((id) => eligibleIds.has(id));
+      for (let i = 1; i < ids.length; i += 1) {
+        togetherPairs.push([ids[0], ids[i]]);
+      }
     }
   }
 
   const separatePairs = [];
-  for (const rule of (cond.mustSeparate || [])) {
-    const ids = (rule?.entryIds || []).filter((id) => eligibleIds.has(id));
-    for (let i = 0; i < ids.length; i += 1) {
-      for (let j = i + 1; j < ids.length; j += 1) {
-        separatePairs.push([ids[i], ids[j]]);
+  if (condOn) {
+    for (const rule of (cond.mustSeparate || [])) {
+      const ids = (rule?.entryIds || []).filter((id) => eligibleIds.has(id));
+      for (let i = 0; i < ids.length; i += 1) {
+        for (let j = i + 1; j < ids.length; j += 1) {
+          separatePairs.push([ids[i], ids[j]]);
+        }
       }
     }
   }
@@ -774,9 +826,11 @@ export function runGroupsDraw(state, providedStream = null) {
     activeTogether,
     activeSeparate,
     activeFixed,
-    balanceByScore: cond.balanceByScore !== false,
-    balanceByTag: cond.balanceByTag !== false,
-    spreadCaptains: cond.spreadCaptains !== false
+    conditionsEnabled: condOn,
+    useScores: scoresOn,
+    balanceByScore: condOn && scoresOn && cond.balanceByScore !== false,
+    balanceByTag: condOn && cond.balanceByTag !== false,
+    spreadCaptains: condOn && cond.spreadCaptains !== false
   };
 
   // Multi-restart local search so repeated draws produce varied optimal solutions
@@ -823,7 +877,7 @@ export function runGroupsDraw(state, providedStream = null) {
 
     return {
       index: gIdx,
-      name: customNames[gIdx] || `Grupo ${gIdx + 1}`,
+      name: customNames[gIdx] || `${groupPrefix} ${gIdx + 1}`,
       captainId,
       totalScore: Number(totalScore.toFixed(1)),
       avgScore,
@@ -848,6 +902,8 @@ export function runGroupsDraw(state, providedStream = null) {
     numGroups,
     splitBy,
     remainderStrategy,
+    conditionsEnabled: condOn,
+    useScores: scoresOn,
     groups,
     bench: bench.map((e) => ({
       entryId: e.id,
@@ -861,7 +917,9 @@ export function runGroupsDraw(state, providedStream = null) {
   };
 
   const verificationHash = buildVerificationHash("groups", payload, timestamp, randomMeta);
-  const headline = `${groups.length} grupos · ${activePool.length} participantes${bench.length ? ` (+${bench.length} supl.)` : ""}`;
+  const headline = typeof labels.formatHeadline === "function"
+    ? labels.formatHeadline({ groupsCount: groups.length, activeCount: activePool.length, benchCount: bench.length })
+    : `${groups.length} ${groupPrefix.toLowerCase()} · ${activePool.length}${bench.length ? ` (+${bench.length})` : ""}`;
 
   return {
     id: `${timestamp}-groups`,
@@ -1190,6 +1248,8 @@ function analyzeGroupConstraints(groups, pool, assignment, options) {
   const avgScoreSpread = avgScores.length ? Number((Math.max(...avgScores) - Math.min(...avgScores)).toFixed(2)) : 0;
 
   return {
+    conditionsPaused: !options.conditionsEnabled,
+    useScores: Boolean(options.useScores),
     allHardSatisfied: violations.length === 0,
     violations,
     scoreSpread,

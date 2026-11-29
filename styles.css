@@ -2973,3 +2973,186 @@ body {
     padding: 0.25rem 0.5rem;
   }
 }
+
+
+/* ============================================================================
+   MASTER SWITCHES (CONDITIONS & LEVELS) + ENHANCED LANGUAGE PICKER
+   ============================================================================ */
+
+.master-switches-card {
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 10%, var(--bg-surface)), color-mix(in srgb, var(--bg-elevated) 90%, transparent));
+  display: grid;
+  gap: 0.75rem;
+}
+
+.master-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.master-switch-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.master-switch-copy strong {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.master-switch-copy small {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+/* Tactile CSS pill switch */
+.switch-input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 2.9rem;
+  height: 1.65rem;
+  min-block-size: 1.65rem;
+  min-inline-size: 2.9rem;
+  border-radius: var(--radius-round);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text-secondary) 28%, var(--bg-surface));
+  position: relative;
+  cursor: pointer;
+  transition: background var(--speed-fast) var(--ease-standard), border-color var(--speed-fast) var(--ease-standard);
+}
+
+.switch-input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.65rem - 6px);
+  height: calc(1.65rem - 6px);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.28);
+  transition: transform var(--speed-fast) var(--ease-standard);
+}
+
+.switch-input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch-input:checked::before {
+  transform: translateX(1.22rem);
+}
+
+.conditions-rules-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  transition: opacity var(--speed-fast) var(--ease-standard);
+}
+
+.conditions-rules-wrap.is-paused {
+  opacity: 0.52;
+}
+
+.quick-toggles-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.toggle-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  padding: 0.25rem 0.65rem;
+  min-height: 2.15rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toggle-pill-btn.is-on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.is-dimmed {
+  opacity: 0.5;
+}
+
+.mode-badge-btn.is-paused-badge {
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+/* Upgraded Language Selector Menu (fast, clear, mobile-safe) */
+.lang-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  width: min(21rem, calc(100vw - 1.25rem));
+  max-height: min(65dvh, 24rem);
+  overflow-y: auto;
+  z-index: 55;
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.lang-option.is-active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  font-weight: 700;
+}
+
+.lang-flag {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.lang-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.lang-code-tag {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.lang-option.is-active .lang-code-tag {
+  color: var(--accent);
+}
+
+@media (max-width: 360px) {
+  .lang-menu {
+    grid-template-columns: 1fr;
+  }
+}

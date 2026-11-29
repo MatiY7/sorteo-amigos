@@ -800,14 +800,25 @@ function renderThemeOptions() {
 function renderLanguageMenu() {
   dom.languageMenu.innerHTML = "";
   const current = getCurrentLanguage();
-  dom.languageCode.textContent = current.toUpperCase();
+  const currentMeta = SUPPORTED_LANGUAGES.find((l) => l.code === current);
+  dom.languageCode.textContent = `${currentMeta?.flag ? `${currentMeta.flag} ` : ""}${current.toUpperCase()}`;
 
   SUPPORTED_LANGUAGES.forEach((language) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "lang-option";
     button.classList.toggle("is-active", language.code === current);
-    button.textContent = language.label;
+    const flagSpan = document.createElement("span");
+    flagSpan.className = "lang-flag";
+    flagSpan.setAttribute("aria-hidden", "true");
+    flagSpan.textContent = language.flag || "🌐";
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "lang-label";
+    labelSpan.textContent = language.label;
+    const codeSpan = document.createElement("span");
+    codeSpan.className = "lang-code-tag";
+    codeSpan.textContent = language.code === current ? "✓" : language.code.toUpperCase();
+    button.append(flagSpan, labelSpan, codeSpan);
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", language.code === current ? "true" : "false");
     button.addEventListener("click", async () => {
@@ -817,7 +828,9 @@ function renderLanguageMenu() {
       });
       dom.languageMenu.classList.add("hidden");
       dom.languageButton.setAttribute("aria-expanded", "false");
+      syncHreflang();
       renderAll(getState());
+      showToast(`${language.flag || "🌐"} ${language.label}`);
     });
     dom.languageMenu.appendChild(button);
   });
@@ -959,23 +972,28 @@ function renderEntries(state) {
 
     const metaChips = document.createElement("div");
     metaChips.className = "entry-meta-chips";
+    const scoresOn = state.conditions?.useScores !== false;
     if (entry.captain) {
       const capChip = document.createElement("span");
       capChip.className = "meta-chip is-captain";
       capChip.textContent = `⭐ ${t("captain_short")}`;
       metaChips.appendChild(capChip);
     }
-    const scoreChip = document.createElement("span");
-    scoreChip.className = "meta-chip";
-    scoreChip.textContent = `${t("score_short")} ${entry.score ?? 5}`;
-    metaChips.appendChild(scoreChip);
+    if (scoresOn) {
+      const scoreChip = document.createElement("span");
+      scoreChip.className = "meta-chip";
+      scoreChip.textContent = `${t("score_short")} ${entry.score ?? 5}`;
+      metaChips.appendChild(scoreChip);
+    }
     if (entry.tag) {
       const tagChip = document.createElement("span");
       tagChip.className = "meta-chip is-tag";
       tagChip.textContent = entry.tag;
       metaChips.appendChild(tagChip);
     }
-    labelWrap.appendChild(metaChips);
+    if (metaChips.childElementCount > 0) {
+      labelWrap.appendChild(metaChips);
+    }
 
     const weightWrap = document.createElement("div");
     weightWrap.className = "entry-weight-wrap";
@@ -1338,8 +1356,15 @@ function renderSettings(state) {
   dom.backgroundToInput.value = normalizeColor(state.theme.backgroundGradientTo) || "#14335d";
   dom.backgroundAngleInput.value = String(Number(state.theme.backgroundGradientAngle) || 150);
 
-  const isNonEqualProb = (state.conditions?.probabilityMode || "equal") !== "equal" || Boolean(state.settings.showWeights);
-  dom.weightedBadge.classList.toggle("hidden", !isNonEqualProb);
+  const condOn = state.conditions?.enabled !== false;
+  const probMode = state.conditions?.probabilityMode || "equal";
+  const effectiveProbNonEqual = condOn && (
+    (probMode === "weight")
+    || (probMode === "inverse-wins")
+    || (probMode === "score" && state.conditions?.useScores !== false)
+    || Boolean(state.settings.showWeights)
+  );
+  dom.weightedBadge.classList.toggle("hidden", !effectiveProbNonEqual);
   dom.seedBadge.classList.toggle("hidden", !(state.settings.seedEnabled && String(state.settings.seedValue || "").trim()));
   applyThemeSelectionUI(state.theme.preset);
 }
@@ -2235,7 +2260,7 @@ function finalizeSpinResult({ winnerEntry, randomValue, totalWeight, randomMeta 
     const entry = draft.entries.find((item) => item.id === winnerEntry.id);
     if (entry) {
       entry.winCount += 1;
-      if (draft.conditions?.autoEliminateOnWin) {
+      if (draft.conditions?.enabled !== false && draft.conditions?.autoEliminateOnWin) {
         entry.eliminated = true;
       }
     }
@@ -3182,6 +3207,12 @@ function bindEvents() {
     const isTextInput = target instanceof HTMLElement && (target.closest("input, textarea, [contenteditable='true']") !== null);
 
     if (event.key === "Escape") {
+      if (!dom.languageMenu.classList.contains("hidden")) {
+        dom.languageMenu.classList.add("hidden");
+        dom.languageButton.setAttribute("aria-expanded", "false");
+        dom.languageButton.focus();
+        return;
+      }
       if (activeModal) {
         closeModal();
       }
@@ -3224,6 +3255,7 @@ function bindEvents() {
 
   onLanguageChange(() => {
     applyTranslations(document);
+    syncHreflang();
     renderLanguageMenu();
     renderTemplates();
     renderRecentWheelsSelect();

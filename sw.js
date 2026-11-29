@@ -1,4 +1,4 @@
-const CACHE_VERSION = "sorteo-amigos-v5-20261128-4";
+const CACHE_VERSION = "sorteo-amigos-v5-20261128-5";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 
 const APP_SHELL_ASSETS = [

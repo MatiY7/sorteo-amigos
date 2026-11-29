@@ -110,13 +110,18 @@ export function formatResultAsText(result, state, locale = "es", t = (k) => k) {
       });
     }
   } else if (kind === "groups") {
+    const showScores = payload.useScores !== false;
     (payload.groups || []).forEach((group) => {
-      lines.push(`👥 ${group.name} (${group.members.length} · ${t("score_avg_short")}: ${group.avgScore})`);
+      const headMeta = showScores
+        ? `${group.members.length} · ${t("score_avg_short")}: ${group.avgScore}`
+        : `${group.members.length}`;
+      lines.push(`👥 ${group.name} (${headMeta})`);
       group.members.forEach((m) => {
         const parts = [];
         if (m.tag) parts.push(m.tag);
-        parts.push(`${t("score_short")} ${m.score}`);
-        lines.push(`  ${m.isCaptain ? "⭐" : "•"} ${m.label} (${parts.join(" · ")})`);
+        if (showScores) parts.push(`${t("score_short")} ${m.score}`);
+        const suffix = parts.length ? ` (${parts.join(" · ")})` : "";
+        lines.push(`  ${m.isCaptain ? "⭐" : "•"} ${m.label}${suffix}`);
       });
       lines.push("");
     });
@@ -125,11 +130,14 @@ export function formatResultAsText(result, state, locale = "es", t = (k) => k) {
       lines.push("");
     }
     if (payload.report) {
-      lines.push(
-        payload.report.allHardSatisfied
-          ? `✅ ${t("rules_all_satisfied")} (${t("score_diff_short")}: ${payload.report.scoreSpread})`
-          : `⚠️ ${t("rules_partial_warning")}`
-      );
+      if (payload.report.conditionsPaused) {
+        lines.push(`🎲 ${t("conditions_paused_short")}`);
+      } else if (payload.report.allHardSatisfied) {
+        const diffPart = showScores ? ` (${t("score_diff_short")}: ${payload.report.scoreSpread})` : "";
+        lines.push(`✅ ${t("rules_all_satisfied")}${diffPart}`);
+      } else {
+        lines.push(`⚠️ ${t("rules_partial_warning")}`);
+      }
     }
   }
 
@@ -185,7 +193,7 @@ export function formatResultAsCsv(result) {
     });
     (payload.bench || []).forEach((b) => {
       rows.push([
-        csvEscape("Suplentes"),
+        csvEscape("Bench"),
         csvEscape(b.label),
         "no",
         b.score,
@@ -401,10 +409,11 @@ export function renderResultCardCanvas(result, state, locale = "es", t = (k) => 
       ctx.font = idx < 3 ? '700 28px "Plus Jakarta Sans", sans-serif' : '500 26px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(truncateText(ctx, `${p.label}${p.locked ? " 🔒" : ""}`, 560), 170, y + 37);
 
+      const showScores = payload.useScores !== false;
       ctx.textAlign = "right";
       ctx.fillStyle = textSecondary;
       ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-      const rightMeta = [p.tag, p.combinedScore !== null ? `${p.combinedScore} pts` : `${t("score_short")} ${p.score}`]
+      const rightMeta = [p.tag, p.combinedScore !== null ? `${p.combinedScore} pts` : (showScores ? `${t("score_short")} ${p.score}` : "")]
         .filter(Boolean)
         .join(" · ");
       ctx.fillText(truncateText(ctx, rightMeta, 250), width - 88, y + 36);
@@ -452,15 +461,18 @@ export function renderResultCardCanvas(result, state, locale = "es", t = (k) => 
       ctx.fillStyle = groupAccent;
       ctx.fill();
 
+      const showScores = payload.useScores !== false;
       ctx.textAlign = "left";
       ctx.fillStyle = textPrimary;
       ctx.font = '800 30px "Outfit", sans-serif';
-      ctx.fillText(truncateText(ctx, group.name, cardW - 140), x + 24, gy + 54);
+      ctx.fillText(truncateText(ctx, group.name, cardW - (showScores ? 140 : 48)), x + 24, gy + 54);
 
-      ctx.textAlign = "right";
-      ctx.fillStyle = palette.accent;
-      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${t("score_avg_short")} ${group.avgScore}`, x + cardW - 24, gy + 52);
+      if (showScores) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = palette.accent;
+        ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(`${t("score_avg_short")} ${group.avgScore}`, x + cardW - 24, gy + 52);
+      }
 
       let my = gy + 96;
       group.members.forEach((m) => {
@@ -468,13 +480,15 @@ export function renderResultCardCanvas(result, state, locale = "es", t = (k) => 
         ctx.fillStyle = textPrimary;
         ctx.font = m.isCaptain ? '700 24px "Plus Jakarta Sans", sans-serif' : '500 23px "Plus Jakarta Sans", sans-serif';
         const prefix = m.isCaptain ? "⭐ " : "• ";
-        ctx.fillText(truncateText(ctx, `${prefix}${m.label}`, cardW - 210), x + 24, my);
+        ctx.fillText(truncateText(ctx, `${prefix}${m.label}`, cardW - (showScores || m.tag ? 210 : 48)), x + 24, my);
 
         ctx.textAlign = "right";
         ctx.fillStyle = textSecondary;
         ctx.font = '500 19px "Plus Jakarta Sans", sans-serif';
-        const meta = [m.tag, String(m.score)].filter(Boolean).join(" · ");
-        ctx.fillText(truncateText(ctx, meta, 185), x + cardW - 24, my);
+        const meta = [m.tag, showScores ? String(m.score) : ""].filter(Boolean).join(" · ");
+        if (meta) {
+          ctx.fillText(truncateText(ctx, meta, 185), x + cardW - 24, my);
+        }
         my += 44;
       });
     });
@@ -623,11 +637,11 @@ export function renderResultCardCanvas(result, state, locale = "es", t = (k) => 
   ctx.textAlign = "left";
   ctx.fillStyle = textSecondary;
   ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-  const footerLeft = result.verificationHash ? `🔒 #${result.verificationHash}` : "🔒 Sorteo local";
+  const footerLeft = result.verificationHash ? `🔒 #${result.verificationHash}` : `🔒 ${t("local_draw_label")}`;
   ctx.fillText(footerLeft, 64, height - 52);
 
   ctx.textAlign = "right";
-  ctx.fillText(`Sorteo Amigos · ${t("sponsor_png_footer")}`, width - 64, height - 52);
+  ctx.fillText(`${t("app_brand")} · ${t("sponsor_png_footer")}`, width - 64, height - 52);
 
   return canvas;
 }

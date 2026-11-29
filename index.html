@@ -35,8 +35,7 @@
     <header class="topbar" role="banner">
       <div class="brand-wrap">
         <button id="languageButton" class="ghost-btn language-btn" type="button" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="language_selector_aria">
-          <span aria-hidden="true">🌐</span>
-          <span id="languageCode">ES</span>
+          <span id="languageCode">🇪🇸 ES</span>
           <span class="caret" aria-hidden="true">▾</span>
         </button>
         <div id="languageMenu" class="lang-menu hidden" role="listbox" data-i18n-aria-label="language_menu_aria"></div>
@@ -107,7 +106,7 @@
             <div class="draw-title-row">
               <label class="sr-only" for="drawTitleInput" data-i18n="draw_title_label"></label>
               <input id="drawTitleInput" type="text" maxlength="80" data-i18n-placeholder="draw_title_placeholder">
-              <span id="entryCountBadge" class="count-badge" title="Participantes">0</span>
+              <span id="entryCountBadge" class="count-badge" data-i18n-title="entries_tab">0</span>
             </div>
 
             <div class="entry-form">
@@ -117,6 +116,7 @@
             </div>
 
             <div class="entry-actions">
+              <button id="entriesScoresToggleBtn" class="ghost-btn toggle-pill-btn is-on" type="button" aria-pressed="true"></button>
               <button id="shuffleEntriesButton" class="ghost-btn" type="button" data-i18n="shuffle"></button>
               <button id="sortEntriesButton" class="ghost-btn" type="button" data-i18n="sort_az"></button>
               <button id="clearEntriesButton" class="ghost-btn danger-btn" type="button" data-i18n="clear_all"></button>
@@ -142,10 +142,13 @@
           <div class="panel-tab-inner studio-container">
             <div class="studio-status-bar">
               <span id="studioEligibleSummary" class="status-pill"></span>
-              <button id="studioGoConditionsBtn" class="link-btn" type="button" data-i18n="manage_rules_shortcut"></button>
+              <div class="quick-toggles-row">
+                <button id="quickCondToggleBtn" class="toggle-pill-btn is-on" type="button" aria-pressed="true"></button>
+                <button id="quickScoresToggleBtn" class="toggle-pill-btn is-on" type="button" aria-pressed="true"></button>
+              </div>
             </div>
 
-            <div class="mode-pills" role="tablist" focusgroup="tablist nomemory" aria-label="Modos de sorteo">
+            <div class="mode-pills" role="tablist" focusgroup="tablist nomemory" data-i18n-aria-label="studio_modes_aria">
               <button id="modeBtnRanking" class="mode-pill active" type="button" role="tab" aria-selected="true" focusgroupstart data-draw-mode="ranking">
                 <span aria-hidden="true">📊</span>
                 <span data-i18n="mode_ranking_title"></span>
@@ -266,7 +269,7 @@
                 </div>
 
                 <div class="checkbox-grid">
-                  <label class="checkbox-line">
+                  <label id="balanceByScoreLabel" class="checkbox-line">
                     <input id="balanceByScoreToggle" type="checkbox" checked>
                     <span data-i18n="balance_by_score_label"></span>
                   </label>
@@ -298,6 +301,25 @@
         <!-- TAB 3: CONDICIONES Y REGLAS -->
         <section id="conditionsTab" class="panel-tab" role="tabpanel" aria-labelledby="tabBtnConditions" hidden>
           <div class="panel-tab-inner conditions-container">
+            <div class="master-switches-card">
+              <label class="master-switch-row">
+                <span class="master-switch-copy">
+                  <strong data-i18n="cond_master_toggle"></strong>
+                  <small data-i18n="cond_master_hint"></small>
+                </span>
+                <input id="conditionsEnabledToggle" class="switch-input" type="checkbox" checked>
+              </label>
+              <label class="master-switch-row">
+                <span class="master-switch-copy">
+                  <strong data-i18n="scores_master_toggle"></strong>
+                  <small data-i18n="scores_master_hint"></small>
+                </span>
+                <input id="useScoresToggle" class="switch-input" type="checkbox" checked>
+              </label>
+            </div>
+
+            <div id="conditionsPausedBanner" class="constraints-report is-warn hidden" data-i18n="conditions_paused_banner"></div>
+
             <div class="conditions-header-card">
               <div>
                 <strong id="conditionsEligibleText"></strong>
@@ -306,6 +328,7 @@
               <button id="resetConditionsButton" class="ghost-btn danger-btn" type="button" data-i18n="cond_reset_btn"></button>
             </div>
 
+            <div id="conditionsRulesWrap" class="conditions-rules-wrap">
             <!-- 1. Probabilidad y equidad -->
             <details open>
               <summary data-i18n="cond_section_prob"></summary>
@@ -340,7 +363,7 @@
             <details>
               <summary data-i18n="cond_section_filters"></summary>
               <div class="settings-grid">
-                <div class="field-row-2">
+                <div id="scoreFiltersRow" class="field-row-2">
                   <div class="field-group">
                     <label for="minScoreInput" data-i18n="cond_min_score"></label>
                     <input id="minScoreInput" type="number" min="0" max="100" step="1" placeholder="—">
@@ -415,6 +438,7 @@
                 <input id="condSeedInput" type="text" maxlength="120" data-i18n-placeholder="seed_placeholder">
               </div>
             </details>
+            </div>
           </div>
         </section>
 
@@ -422,7 +446,7 @@
         <section id="resultsTab" class="panel-tab" role="tabpanel" aria-labelledby="tabBtnResults" hidden>
           <div class="panel-tab-inner">
             <div class="history-toolbar">
-              <div class="history-filters" role="group" aria-label="Filtrar historial">
+              <div class="history-filters" role="group" data-i18n-aria-label="history_filter_aria">
                 <button class="filter-chip active" type="button" data-history-filter="all" data-i18n="history_filter_all"></button>
                 <button class="filter-chip" type="button" data-history-filter="wheel" data-i18n="history_filter_wheel"></button>
                 <button class="filter-chip" type="button" data-history-filter="ranking" data-i18n="history_filter_ranking"></button>
@@ -451,7 +475,7 @@
     </div>
 
     <footer class="app-footer">
-      <a class="sponsor-card" href="https://arginfo.com" target="_blank" rel="noopener noreferrer sponsored" aria-label="Patrocinado por Arginfo.com — Noticias de Argentina, cotizaciones y servicios">
+      <a class="sponsor-card" href="https://arginfo.com" target="_blank" rel="noopener noreferrer sponsored">
         <span class="sponsor-emblem" aria-hidden="true">
           <svg viewBox="0 0 36 36" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="36" height="36" rx="10" fill="url(#arginfoGrad)"/>
@@ -479,7 +503,7 @@
   </div>
 
   <!-- MOBILE BOTTOM BAR -->
-  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navegación rápida">
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" data-i18n-aria-label="mobile_nav_aria">
     <button type="button" class="mobile-nav-btn" data-mobile-nav="wheel">
       <span aria-hidden="true">🎡</span>
       <span data-i18n="mode_wheel_title"></span>
@@ -507,7 +531,7 @@
     <form id="entryEditorForm" method="dialog" class="native-dialog-card">
       <div class="panel-topline">
         <h1 id="entryEditorTitle" class="dialog-heading" data-i18n="entry_editor_title"></h1>
-        <button type="submit" value="cancel" class="ghost-btn icon-btn" aria-label="Cerrar">✕</button>
+        <button type="submit" value="cancel" class="ghost-btn icon-btn" data-i18n-aria-label="close">✕</button>
       </div>
       <div class="settings-grid dialog-grid">
         <div class="field-group">
@@ -515,7 +539,7 @@
           <input id="editEntryName" type="text" maxlength="100" required autofocus>
         </div>
         <div class="field-row-2">
-          <div class="field-group">
+          <div id="editEntryScoreGroup" class="field-group">
             <label for="editEntryScore" data-i18n="entry_score_label"></label>
             <input id="editEntryScore" type="number" min="0" max="100" step="1" value="5">
           </div>
@@ -557,7 +581,7 @@
       <div class="panel-topline">
         <h1 id="exportResultTitle" class="dialog-heading" data-i18n="export_studio_title"></h1>
         <form method="dialog">
-          <button type="submit" value="close" class="ghost-btn icon-btn" aria-label="Cerrar" autofocus>✕</button>
+          <button type="submit" value="close" class="ghost-btn icon-btn" data-i18n-aria-label="close" autofocus>✕</button>
         </form>
       </div>
 

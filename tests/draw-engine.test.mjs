@@ -222,3 +222,47 @@ test("result-exporter formats ranking, best, and groups into text, CSV, and JSON
   assert.equal(json.result.kind, "groups");
   assert.equal(json.result.payload.groups.length, 2);
 });
+
+test("conditions.enabled = false pauses filters, weights, locks, and group rules non-destructively", () => {
+  const a = createEntry("A", { score: 1, tag: "X", weight: 50, winCount: 5 });
+  const b = createEntry("B", { score: 9, tag: "Y", weight: 1, winCount: 0 });
+  const c = createEntry("C", { score: 8, tag: "Y", weight: 1, winCount: 0 });
+  const d = createEntry("D", { score: 7, tag: "Y", weight: 1, winCount: 0 });
+
+  const state = makeBaseState([a, b, c, d], {
+    enabled: false,
+    probabilityMode: "weight",
+    minScore: 5,
+    maxWinsCap: 2,
+    excludeTags: ["X"],
+    groupCount: 2,
+    mustTogether: [{ id: "t1", entryIds: [a.id, b.id] }]
+  });
+
+  const { eligible } = getEligibleEntries(state);
+  assert.equal(eligible.length, 4);
+  assert.equal(computeEffectiveWeight(a, state), 1);
+
+  const grp = runGroupsDraw(state);
+  assert.equal(grp.payload.report.conditionsPaused, true);
+});
+
+test("conditions.useScores = false hides score from groups, ranking, and text export", () => {
+  const entries = ["Mati", "Sofi", "Lucas", "Cami"].map((n, i) => createEntry(n, { score: 9 - i }));
+  const state = makeBaseState(entries, {
+    useScores: false,
+    probabilityMode: "score",
+    minScore: 8,
+    groupCount: 2
+  });
+
+  // minScore ignored & probabilityMode score falls back to equal when useScores = false
+  assert.equal(getEligibleEntries(state).eligible.length, 4);
+  assert.equal(computeEffectiveWeight(entries[0], state), 1);
+
+  const grp = runGroupsDraw(state);
+  assert.equal(grp.payload.useScores, false);
+  const txt = formatResultAsText(grp, state, "es", (k) => k);
+  assert.ok(!txt.includes("score_avg_short"), "Should not include score average when useScores is false");
+  assert.ok(!txt.includes("score_short"), "Should not include individual score when useScores is false");
+});
